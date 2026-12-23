@@ -92,7 +92,12 @@ Every screenshot below was captured directly from the live production deployment
 
 ![InSync Settings Modal and About Section](docs/screenshots/06-settings-about.png)
 
-### 7. Porcelain Light Mode
+### 7. AI Providers & CORS-Free Live Proxy (`Settings → AI Providers`)
+> Connect **Google Gemini (Free Tier · Vision)**, **Groq (Free Tier · Ultra-Fast)**, **OpenAI**, **Anthropic Claude**, **Ollama (100% Offline)**, or any **Custom OpenAI-Compatible** endpoint via the stateless `/api/chat` serverless proxy — complete with **Show/Hide key**, **model presets**, **Get Key** links, and a live **`Test Connection`** latency check.
+
+![InSync AI Providers Settings](docs/screenshots/08-ai-providers.png)
+
+### 8. Porcelain Light Mode
 > Crisp dual-theme design system crafted for bright rooms and daytime productivity with theme-aware toggle tracks, soft card shadows, and full contrast parity.
 
 ![InSync Home Launcher Light Mode](docs/screenshots/07-light-mode.png)
@@ -288,11 +293,21 @@ $$\text{similarity}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\|
 | Provider | Default Model | Notes |
 | :--- | :--- | :--- |
 | **Instant Preview Engine** | `insync-preview-local` | Zero-key streaming simulator with realistic coding, architecture, STAR, sales & Mermaid answers. |
-| **Google Gemini** | `gemini-2.5-flash` | Direct HTTPS REST call from browser using your own API key. |
-| **OpenAI** | `gpt-4o-mini` | Direct HTTPS call to `api.openai.com/v1/chat/completions`. |
-| **Groq** | `llama-3.3-70b-versatile` | Ultra-fast LPU inference via OpenAI-compatible endpoint. |
+| **Google Gemini** | `gemini-2.5-flash` | Routed via `/api/chat` (Vision PNG supported; free tier at Google AI Studio). |
+| **Groq** | `llama-3.3-70b-versatile` | Ultra-fast LPU inference via `/api/chat` (free tier at Groq Console). |
+| **OpenAI** | `gpt-4o-mini` | Routed via `/api/chat` (Vision PNG supported). |
+| **Anthropic Claude** | `claude-3-5-sonnet-latest` | **CORS-free** Claude 3.5 / 3.7 routed via `/api/chat` (Vision supported). |
 | **Ollama (Local)** | `llama3.2` | 100% offline local inference at `http://localhost:11434/api/chat`. |
-| **Custom OpenAI-Compatible** | User-defined | OpenRouter, LM Studio, vLLM, or LiteLLM proxy endpoints. |
+| **Custom OpenAI-Compatible** | User-defined | OpenRouter, DeepSeek, LM Studio, vLLM, or LiteLLM proxy endpoints. |
+
+### Optional: Attach a Server-Side Key for Zero-Config Live AI
+
+Want every visitor to get real live AI answers **without** pasting their own API key? Add any one of these environment variables in Vercel and redeploy — `/api/health` detects it automatically:
+
+```bash
+vercel env add GEMINI_API_KEY production   # or GROQ_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
+vercel --prod
+```
 
 ---
 

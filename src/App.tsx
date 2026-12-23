@@ -27,7 +27,12 @@ import {
   updateAccountProfile,
 } from './lib/auth';
 import { clearAppState, loadAppState, saveAppState } from './lib/storage';
-import { generateCopilotAnswer } from './lib/ai';
+import {
+  fetchServerCapabilities,
+  generateCopilotAnswer,
+  resolveEffectiveProvider,
+  type ServerCapabilities,
+} from './lib/ai';
 import { AuthView } from './components/AuthView';
 import { HomeLauncher } from './components/HomeLauncher';
 import { SettingsModal } from './components/SettingsModal';
@@ -67,6 +72,7 @@ export function App() {
     return loaded;
   });
 
+  const [serverCaps, setServerCaps] = useState<ServerCapabilities | null>(null);
   const [route, setRoute] = useState<AppRoute>(resolveInitialRoute);
   const [activeModeId, setActiveModeId] = useState<string>('system-design');
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(() => state.meetings[0]?.id ?? null);
@@ -106,6 +112,11 @@ export function App() {
     window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
   }, []);
 
+  // Detect serverless proxy & server-configured AI keys
+  useEffect(() => {
+    void fetchServerCapabilities().then(setServerCaps);
+  }, []);
+
   // Persist isolated per-user vault
   useEffect(() => {
     if (account) saveAppState(state, account.id);
@@ -131,6 +142,7 @@ export function App() {
 
   const activeMode: PersonaMode =
     state.modes.find((m) => m.id === activeModeId) ?? state.modes[0];
+  const effectiveProvider = resolveEffectiveProvider(state.settings.providers, serverCaps);
 
   const handleAuthenticated = (acc: UserAccount) => {
     setAccount(acc);
@@ -174,7 +186,7 @@ export function App() {
         canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
         setScreenPreviewUrl(canvas.toDataURL('image/png'));
         stream.getTracks().forEach((t) => t.stop());
-        showToast('Screen snapshot captured locally (never uploaded).');
+        showToast('Screen snapshot ready for Vision AI analysis.');
         return;
       } catch {
         // canceled
@@ -210,11 +222,12 @@ export function App() {
 
       const userMsgId = `u-${Date.now()}`;
       const botMsgId = `a-${Date.now() + 1}`;
+      const attachedImage = screenshot || screenPreviewUrl ? screenPreviewUrl : null;
 
       if (!autoTriggered) {
         setCopilotMessages((prev) => [
           ...prev,
-          { id: userMsgId, role: 'user', content: prompt, promptLabel: label, timestamp: sessionMs, screenshotAttached: screenshot },
+          { id: userMsgId, role: 'user', content: prompt, promptLabel: label, timestamp: sessionMs, screenshotAttached: Boolean(attachedImage) },
         ]);
       }
 
@@ -233,7 +246,8 @@ export function App() {
         files: state.files,
         providers: state.settings.providers,
         language: state.settings.responseLanguage,
-        screenshotAttached: screenshot || Boolean(screenPreviewUrl),
+        imageDataUrl: attachedImage,
+        serverCaps,
         onToken: (partial) => {
           setCopilotMessages((prev) => prev.map((m) => (m.id === botMsgId ? { ...m, content: partial } : m)));
         },
@@ -265,7 +279,7 @@ export function App() {
       if (screenshot) setScreenPreviewUrl(null);
       setIsGenerating(false);
     },
-    [activeMode, isGenerating, screenPreviewUrl, sessionMs, state.files, state.meetings, state.profile, state.settings.answerLength, state.settings.providers, state.settings.responseLanguage, transcript]
+    [activeMode, isGenerating, screenPreviewUrl, serverCaps, sessionMs, state.files, state.meetings, state.profile, state.settings.answerLength, state.settings.providers, state.settings.responseLanguage, transcript]
   );
 
   const handleStartLive = (modeId?: string, title?: string) => {
@@ -459,6 +473,9 @@ export function App() {
                   settings: { ...prev.settings, autoAnswer: !prev.settings.autoAnswer },
                 }))
               }
+              providerLabel={effectiveProvider.label}
+              isLiveProvider={effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey}
+              onOpenProviders={() => handleOpenSettings('providers')}
             />
           </div>
         )}
@@ -554,6 +571,7 @@ export function App() {
         }}
         onSignOut={handleSignOut}
         state={state}
+        serverCaps={serverCaps}
         activeModeId={activeMode.id}
         onSelectMode={(id) => { setActiveModeId(id); showToast('Active mode updated.'); }}
         onUpdateSettings={(settings) => setState((prev) => ({ ...prev, settings }))}

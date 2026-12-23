@@ -53,6 +53,9 @@ interface LiveStudioProps {
   screenPreviewUrl: string | null;
   onClearScreen: () => void;
   onToggleAutoAnswer: () => void;
+  providerLabel: string;
+  isLiveProvider: boolean;
+  onOpenProviders: () => void;
 }
 
 export function LiveStudio({
@@ -79,6 +82,9 @@ export function LiveStudio({
   screenPreviewUrl,
   onClearScreen,
   onToggleAutoAnswer,
+  providerLabel,
+  isLiveProvider,
+  onOpenProviders,
 }: LiveStudioProps) {
   const [promptInput, setPromptInput] = useState('');
   const [rightTab, setRightTab] = useState<'copilot' | 'notepad'>('copilot');
@@ -202,14 +208,18 @@ export function LiveStudio({
         if (event.results[i].isFinal) {
           const spoken = event.results[i][0].transcript.trim();
           if (spoken) {
+            const questionDetected = isQuestionForUser(spoken);
             onAddTranscript({
               id: `mic-${Date.now()}-${i}`,
               channel: 'mic',
               speaker: settings.userName || 'You',
               text: spoken,
               timestamp: sessionMs,
-              isQuestion: isQuestionForUser(spoken),
+              isQuestion: questionDetected,
             });
+            if (settings.autoAnswer && questionDetected) {
+              onAsk(spoken, 'Mic Auto Answer', false, true);
+            }
           }
         }
       }
@@ -365,21 +375,32 @@ export function LiveStudio({
             {sttStatus}
           </span>
         </div>
-        {settings.showLatencyTrace && lastLatency && (
-          <div className="flex items-center gap-3 text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
-            <span className="inline-flex items-center gap-1" style={{ color: 'var(--accent-emerald)' }}>
-              <Zap className="w-3 h-3" />
-              TTFT {lastLatency.ttftMs}ms
-            </span>
-            <span>STT {lastLatency.sttMs}ms</span>
-            <span>RAG {lastLatency.routingMs}ms</span>
-            <span className="hidden sm:inline">{lastLatency.tokensPerSec} tok/s</span>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border" style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent-indigo)' }}>
-              <Cpu className="w-3 h-3" />
-              {lastLatency.provider}
-            </span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {settings.showLatencyTrace && lastLatency && (
+            <div className="flex items-center gap-3 text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
+              <span className="inline-flex items-center gap-1" style={{ color: 'var(--accent-emerald)' }}>
+                <Zap className="w-3 h-3" />
+                TTFT {lastLatency.ttftMs}ms
+              </span>
+              <span>STT {lastLatency.sttMs}ms</span>
+              <span>RAG {lastLatency.routingMs}ms</span>
+              <span className="hidden sm:inline">{lastLatency.tokensPerSec} tok/s</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenProviders}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition-colors hover:bg-white/10"
+            style={{
+              background: isLiveProvider ? 'rgba(52,211,153,0.12)' : 'rgba(251,191,36,0.12)',
+              borderColor: isLiveProvider ? 'rgba(52,211,153,0.35)' : 'rgba(251,191,36,0.38)',
+              color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)',
+            }}
+          >
+            <Cpu className="w-3 h-3" />
+            {isLiveProvider ? `${providerLabel} Live` : 'Connect AI Key'}
+          </button>
+        </div>
       </div>
 
       {/* Optional Captured Screen Thumbnail */}
