@@ -1,6 +1,8 @@
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
+  ChevronRight,
   Ghost,
   RefreshCw,
   Sparkles,
@@ -60,10 +62,17 @@ export function HomeLauncher({
   onToggleOverlay,
   onRefresh,
 }: HomeLauncherProps) {
+  const [filter, setFilter] = useState<'all' | 'system-design' | 'tech-interview' | 'sales'>('all');
+
+  const filteredMeetings = useMemo(() => {
+    if (filter === 'all') return meetings;
+    return meetings.filter((m) => m.modeId === filter);
+  }, [meetings, filter]);
+
   const grouped = (['Today', 'Yesterday', 'Earlier'] as const)
     .map((bucket) => ({
       bucket,
-      items: meetings.filter((m) => getDateBucket(m.date) === bucket),
+      items: filteredMeetings.filter((m) => getDateBucket(m.date) === bucket),
     }))
     .filter((g) => g.items.length > 0);
 
@@ -79,20 +88,21 @@ export function HomeLauncher({
         <div className="max-w-[1140px] mx-auto space-y-6">
           {/* Launcher Title Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3.5">
-              <h1 className="text-3xl sm:text-[34px] font-bold tracking-tight m-0 leading-none">
-                My InSync
-              </h1>
-              <button
-                type="button"
-                onClick={onRefresh}
-                title="Refresh local vault"
-                aria-label="Refresh meetings"
-                className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <RefreshCw className="w-[18px] h-[18px]" />
-              </button>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-3.5">
+                <h1 className="text-3xl sm:text-[34px] font-bold tracking-tight m-0 leading-none">
+                  My InSync
+                </h1>
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  title="Refresh local vault"
+                  aria-label="Refresh meetings"
+                  className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <RefreshCw className="w-[18px] h-[18px]" />
+                </button>
 
               {/* Ghost Detectable / Undetectable Toggle Pill */}
               <button
@@ -123,6 +133,10 @@ export function HomeLauncher({
                   />
                 </span>
               </button>
+              </div>
+              <p className="text-xs m-0 pl-0.5" style={{ color: 'var(--text-muted)' }}>
+                {meetings.length} meeting{meetings.length === 1 ? '' : 's'} indexed locally · {calendar.length} upcoming · Local Vault Ready
+              </p>
             </div>
 
             {/* Signature Luminous Start CTA */}
@@ -237,25 +251,62 @@ export function HomeLauncher({
 
       {/* Lower Chronological Meeting Feed (clean OLED black-charcoal list) */}
       <section className="px-5 sm:px-10 py-8 pb-16">
-        <div className="max-w-[1140px] mx-auto space-y-8">
+        <div className="max-w-[1140px] mx-auto space-y-6">
+          {/* Calm Filter Pill Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: `All (${meetings.length})` },
+                { id: 'system-design', label: 'System Design' },
+                { id: 'tech-interview', label: 'Coding' },
+                { id: 'sales', label: 'Sales' },
+              ].map((chip) => {
+                const active = filter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setFilter(chip.id as typeof filter)}
+                    className="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    style={{
+                      background: active ? 'var(--bg-active)' : 'transparent',
+                      borderColor: active ? 'var(--border-accent)' : 'var(--border-subtle)',
+                      color: active ? 'var(--accent-cyan)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenSettings('providers')}
+              className="text-xs font-medium hover:underline cursor-pointer"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Configure AI Keys →
+            </button>
+          </div>
+
           {grouped.length === 0 ? (
-            <div className="text-center py-16 space-y-3">
+            <div className="text-center py-14 space-y-3">
               <p className="text-sm font-medium m-0" style={{ color: 'var(--text-secondary)' }}>
-                No meetings recorded yet.
+                No meetings match this filter.
               </p>
               <button
                 type="button"
-                onClick={() => onStartLive(activeMode.id)}
+                onClick={() => (filter === 'all' ? onStartLive(activeMode.id) : setFilter('all'))}
                 className="start-pill-btn px-5 py-2 rounded-full text-xs font-semibold cursor-pointer"
               >
-                Start your first session
+                {filter === 'all' ? 'Start your first session' : 'Show all meetings'}
               </button>
             </div>
           ) : (
             grouped.map((group) => (
-              <div key={group.bucket} className="space-y-2">
+              <div key={group.bucket} className="space-y-1.5">
                 <h3
-                  className="text-[13px] font-medium px-2 pb-1 m-0"
+                  className="text-[12.5px] font-medium px-3 pb-1 m-0"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   {group.bucket}
@@ -266,15 +317,23 @@ export function HomeLauncher({
                       key={mtg.id}
                       type="button"
                       onClick={() => onOpenMeeting(mtg.id)}
-                      className="w-full flex items-center justify-between gap-4 px-3 py-3 rounded-xl text-left transition-colors cursor-pointer hover:bg-white/[0.045]"
+                      className="group w-full flex items-center justify-between gap-4 px-3 py-3.5 rounded-xl text-left transition-all cursor-pointer hover:bg-white/[0.045]"
                     >
-                      <span
-                        className="text-[15px] font-semibold truncate"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {mtg.title}
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="text-[15px] font-semibold truncate transition-colors group-hover:text-sky-400"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {mtg.title}
+                        </span>
+                        <span
+                          className="hidden sm:inline text-[10.5px] px-2 py-0.5 rounded-full border shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                        >
+                          Open notes
+                        </span>
                       </span>
-                      <span className="flex items-center gap-4 shrink-0">
+                      <span className="flex items-center gap-3.5 shrink-0">
                         <span
                           className="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full"
                           style={{
@@ -290,6 +349,10 @@ export function HomeLauncher({
                         >
                           {formatTimeOfDay(mtg.date)}
                         </span>
+                        <ChevronRight
+                          className="w-4 h-4 opacity-0 -translate-x-1 group-hover:opacity-80 group-hover:translate-x-0 transition-all hidden sm:block"
+                          style={{ color: 'var(--accent-cyan)' }}
+                        />
                       </span>
                     </button>
                   ))}

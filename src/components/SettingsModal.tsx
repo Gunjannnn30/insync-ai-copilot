@@ -373,24 +373,41 @@ export function SettingsModal({
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {PROVIDERS.map((item) => {
+                  {PROVIDERS.filter((item) => item.id !== 'simulation').map((item) => {
                     const active = p.activeProvider === item.id;
                     const serverReady = Boolean(serverCaps?.serverProviders?.[item.id]);
+                    const localKeyPresent =
+                      (item.id === 'gemini' && Boolean(p.geminiKey.trim())) ||
+                      (item.id === 'openai' && Boolean(p.openaiKey.trim())) ||
+                      (item.id === 'anthropic' && Boolean(p.anthropicKey.trim())) ||
+                      (item.id === 'groq' && Boolean(p.groqKey.trim())) ||
+                      (item.id === 'custom' && Boolean(p.customUrl.trim()));
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => setProvider({ activeProvider: item.id })}
-                        className="text-left rounded-2xl p-3.5 border transition-colors cursor-pointer space-y-1.5"
+                        className="text-left rounded-2xl p-4 border transition-all cursor-pointer space-y-1.5 hover:-translate-y-0.5"
                         style={{
                           background: active ? 'var(--bg-active)' : 'var(--bg-elevated)',
                           borderColor: active ? 'var(--border-accent)' : 'var(--border-subtle)',
                         }}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold">{item.name}</span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full border" style={{ borderColor: 'var(--border-subtle)', color: serverReady ? 'var(--accent-emerald)' : 'var(--accent-cyan)' }}>
-                            {serverReady ? 'Server Ready' : item.badge}
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                            {(serverReady || localKeyPresent) && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Configured" />
+                            )}
+                            {item.name}
+                          </span>
+                          <span
+                            className="text-[9.5px] font-mono px-1.5 py-0.5 rounded-full border shrink-0"
+                            style={{
+                              borderColor: 'var(--border-subtle)',
+                              color: serverReady || localKeyPresent ? 'var(--accent-emerald)' : 'var(--accent-cyan)',
+                            }}
+                          >
+                            {serverReady ? 'Server Ready' : localKeyPresent ? 'Key Saved' : item.badge}
                           </span>
                         </div>
                         <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
@@ -400,6 +417,33 @@ export function SettingsModal({
                     );
                   })}
                 </div>
+
+                {/* Symmetrical Full-Width Fallback Bar */}
+                {(() => {
+                  const demo = PROVIDERS.find((x) => x.id === 'simulation')!;
+                  const active = p.activeProvider === 'simulation';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setProvider({ activeProvider: 'simulation' })}
+                      className="w-full text-left rounded-2xl px-4 py-3 border transition-colors cursor-pointer flex flex-wrap items-center justify-between gap-2"
+                      style={{
+                        background: active ? 'var(--bg-active)' : 'var(--bg-input)',
+                        borderColor: active ? 'var(--border-accent)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs font-semibold">{demo.name}</span>
+                        <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {demo.desc}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border" style={{ borderColor: 'var(--border-subtle)', color: active ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
+                        {active ? 'Active' : 'Fallback'}
+                      </span>
+                    </button>
+                  );
+                })()}
 
                 {/* Dynamic Key & Model Form */}
                 {p.activeProvider !== 'simulation' && (

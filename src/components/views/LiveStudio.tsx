@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
   FileText,
   Mic,
@@ -92,6 +94,7 @@ export function LiveStudio({
   const [simRunning, setSimRunning] = useState(false);
   const [sttStatus, setSttStatus] = useState<string>('Ready');
   const [savedToast, setSavedToast] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const transcriptRef = useRef<HTMLDivElement | null>(null);
   const copilotRef = useRef<HTMLDivElement | null>(null);
@@ -559,14 +562,38 @@ export function LiveStudio({
               {/* Messages */}
               <div ref={copilotRef} className="flex-1 overflow-y-auto custom-scroll p-4 space-y-3.5">
                 {copilotMessages.length === 0 ? (
-                  <div className="py-10 text-center space-y-2.5">
-                    <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center" style={{ background: 'var(--bg-active)', color: 'var(--accent-indigo)' }}>
+                  <div className="py-8 text-center space-y-4">
+                    <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center" style={{ background: 'var(--bg-active)', color: 'var(--accent-cyan)' }}>
                       <Sparkles className="w-5 h-5" />
                     </div>
-                    <p className="text-sm font-medium m-0">Copilot is standing by</p>
-                    <p className="text-xs max-w-[340px] mx-auto m-0" style={{ color: 'var(--text-muted)' }}>
-                      Try asking <em style={{ color: 'var(--text-secondary)' }}>"Draw the architecture diagram"</em> or <em style={{ color: 'var(--text-secondary)' }}>"Solve meeting rooms II in TypeScript"</em> or run a live demo.
-                    </p>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold m-0">Copilot is standing by</p>
+                      <p className="text-xs max-w-[340px] mx-auto m-0" style={{ color: 'var(--text-muted)' }}>
+                        Pick a quick starter below, speak via <strong style={{ color: 'var(--text-secondary)' }}>Mic STT</strong>, or run the live demo.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-2 max-w-[460px] mx-auto pt-1">
+                      {[
+                        'Draw a microservices rate limiter diagram',
+                        'Solve Meeting Rooms II in TypeScript',
+                        'Walk through a production incident using STAR',
+                        'Compare WebSockets vs Server-Sent Events',
+                      ].map((starter) => (
+                        <button
+                          key={starter}
+                          type="button"
+                          onClick={() => onAsk(starter, 'Starter Prompt')}
+                          className="text-[11px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors hover:bg-white/10"
+                          style={{
+                            background: 'var(--bg-input)',
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          {starter}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   copilotMessages.map((msg) => (
@@ -592,11 +619,29 @@ export function LiveStudio({
                             </span>
                           )}
                         </div>
-                        {msg.latency && (
-                          <span className="text-[10px] font-mono" style={{ color: 'var(--accent-emerald)' }}>
-                            {msg.latency.ttftMs}ms TTFT · {msg.latency.tokensPerSec} tok/s
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {msg.latency && (
+                            <span className="text-[10px] font-mono hidden sm:inline" style={{ color: 'var(--accent-emerald)' }}>
+                              {msg.latency.ttftMs}ms · {msg.latency.tokensPerSec} tok/s
+                            </span>
+                          )}
+                          {msg.role === 'assistant' && !msg.streaming && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(msg.content);
+                                setCopiedId(msg.id);
+                                setTimeout(() => setCopiedId((cur) => (cur === msg.id ? null : cur)), 1500);
+                              }}
+                              title="Copy answer"
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border cursor-pointer hover:bg-white/10"
+                              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                            >
+                              {copiedId === msg.id ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                              {copiedId === msg.id ? 'Copied' : 'Copy'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {msg.role === 'assistant' ? (
                         <RichContent content={msg.content} />
@@ -673,6 +718,10 @@ export function LiveStudio({
                   color: 'var(--text-primary)',
                 }}
               />
+              <div className="flex items-center justify-between text-[10.5px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                <span>Markdown friendly · Auto-saved on Save</span>
+                <span>{notepad.trim() ? notepad.trim().split(/\s+/).length : 0} words · {notepad.length} chars</span>
+              </div>
             </div>
           )}
         </section>

@@ -2,13 +2,13 @@
 
 <img src="public/favicon.svg" width="96" alt="InSync AI Copilot Logo" />
 
-# InSync v2.0 — Real-Time AI Meeting Copilot & Bot-Free Note Taker
+# InSync v2.2 — Real-Time AI Meeting Copilot & Bot-Free Note Taker
 
-**A complete, production-ready, local-first AI interview copilot, live architecture assistant, and zero-bot meeting note taker — featuring salted local user authentication, isolated per-user vaults, a sleek macOS-style launcher UI, Calendar `.ics` sync, dual-channel audio, live Mermaid Visual Answers, floating Overlay HUD, and client-side Local RAG.**
+**A complete, production-ready, local-first AI interview copilot, live architecture assistant, and zero-bot meeting note taker — featuring salted local authentication, isolated per-user vaults, CORS-free `/api/chat` live AI routing with Vision OCR, Calendar `.ics` sync, dual-channel audio, live Mermaid Visual Answers, floating Overlay HUD, and client-side Local RAG.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20App-insync--ai--copilot.vercel.app-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
 [![GitHub Repo](https://img.shields.io/badge/Source-Gunjannnn30%2Finsync--ai--copilot-818CF8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Gunjannnn30/insync-ai-copilot)
-[![Version](https://img.shields.io/badge/Release-v2.0.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
+[![Version](https://img.shields.io/badge/Release-v2.2.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
@@ -308,6 +308,27 @@ Want every visitor to get real live AI answers **without** pasting their own API
 vercel env add GEMINI_API_KEY production   # or GROQ_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
 vercel --prod
 ```
+
+---
+
+## 🎨 UI/UX Design System (v2.2.0 Craft)
+
+InSync is engineered for **zero visual fatigue during high-stakes live calls**:
+
+| Token / Principle | Dark Mode (Obsidian) | Light Mode (Porcelain) | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Canvas** | `#060709` | `#F8F9FC` | High-contrast OLED backdrop for meeting feed |
+| **Header Deck** | `#121316` | `#FFFFFF` | Calm elevated launcher top bar & Spotlight zone |
+| **Primary CTA** | `#4CC3FF → #1A6DE0` | `#38BDF8 → #2563EB` | Luminous `Start InSync` pill with subtle outer glow |
+| **Hero Spotlight** | Cobalt-Beam Gradient | Cobalt-Beam Gradient | Diagonal atmospheric light sheen with warm gold `#F3D17A` ink |
+| **Calendar Card** | Deep Lavender Glass | Deep Lavender Glass | Stacked frosted event preview with avatars |
+| **Typography** | `Inter` + `JetBrains Mono` | `Inter` + `JetBrains Mono` | Tight headings, crisp readable body, tabular numbers for timers & latency |
+| **Motion** | Compositor-only `transform`/`opacity` | Same + `@media (prefers-reduced-motion)` | Smooth 180–240ms cubic-bezier easing without layout jank |
+
+**Notable v2.2.0 UX Refinements:**
+- **Symmetrical AI Providers Grid:** Clean `3 × 2` live provider grid + full-width compact **Preview Demo Mode** bar with green **Key Saved / Server Ready** indicator dots.
+- **Interactive Home Feed:** Mode filter pills (`All`, `System Design`, `Coding`, `Sales`), live vault subtitle, and smooth hover **`Open notes →`** affordances.
+- **Live Studio Productivity:** One-click **`Copy`** button on every assistant answer, clickable starter prompt chips in the empty state, clickable **`Connect AI Key`** / **`<Provider> Live`** badge, and live **word/character counter** inside the Notepad.
 
 ---
 
