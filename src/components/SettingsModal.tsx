@@ -1,0 +1,477 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Cpu,
+  Download,
+  EyeOff,
+  Info,
+  Layers,
+  LogOut,
+  Moon,
+  Shield,
+  Sliders,
+  Sparkles,
+  Sun,
+  Trash2,
+  User,
+  Wand2,
+  X,
+} from 'lucide-react';
+import type {
+  AnswerLength,
+  AppSettings,
+  AppState,
+  OverlayAction,
+  PersonaMode,
+  ProfileIntel,
+  ProviderId,
+  ReferenceFile,
+  SettingsTab,
+  SlashSkill,
+  UserAccount,
+} from '../types';
+import { downloadTextFile } from '../lib/storage';
+import { KnowledgeHub } from './views/KnowledgeHub';
+import { ModesStudio } from './views/ModesStudio';
+import { AboutSection } from './AboutSection';
+
+interface SettingsModalProps {
+  open: boolean;
+  tab: SettingsTab;
+  onTabChange: (tab: SettingsTab) => void;
+  onClose: () => void;
+  account: UserAccount;
+  onUpdateAccount: (name: string, roleTitle: string) => void;
+  onSignOut: () => void;
+  state: AppState;
+  activeModeId: string;
+  onSelectMode: (id: string) => void;
+  onUpdateSettings: (next: AppSettings) => void;
+  onUpdateProfile: (next: ProfileIntel) => void;
+  onAddFile: (file: ReferenceFile) => void;
+  onDeleteFile: (id: string) => void;
+  onAddMode: (mode: PersonaMode) => void;
+  onDeleteMode: (id: string) => void;
+  onToggleAction: (id: string) => void;
+  onAddAction: (action: OverlayAction) => void;
+  onDeleteAction: (id: string) => void;
+  onAddSkill: (skill: SlashSkill) => void;
+  onDeleteSkill: (id: string) => void;
+  onOpenMeeting: (id: string) => void;
+  onResetAll: () => void;
+}
+
+const NAV_TABS: { id: SettingsTab; label: string; icon: typeof Sliders }[] = [
+  { id: 'general', label: 'General', icon: Sliders },
+  { id: 'providers', label: 'AI Providers', icon: Cpu },
+  { id: 'overlay', label: 'Overlay & Stealth', icon: EyeOff },
+  { id: 'profile', label: 'Profile & JD', icon: Sparkles },
+  { id: 'knowledge', label: 'Knowledge & RAG', icon: BookOpen },
+  { id: 'modes', label: 'Modes & Personas', icon: Layers },
+  { id: 'actions', label: 'Buttons & Skills', icon: Wand2 },
+  { id: 'account', label: 'Account & Data', icon: User },
+  { id: 'about', label: 'About & Skills', icon: Info },
+];
+
+const PROVIDERS: { id: ProviderId; name: string; desc: string }[] = [
+  { id: 'simulation', name: 'Instant Preview', desc: 'Zero-key live simulator with Mermaid & code answers.' },
+  { id: 'gemini', name: 'Google Gemini', desc: 'Direct BYOK call to Gemini 2.5 Flash / Pro.' },
+  { id: 'openai', name: 'OpenAI', desc: 'Direct BYOK call to GPT-4o / GPT-4o-mini.' },
+  { id: 'groq', name: 'Groq', desc: 'Ultra-fast LPU inference for low-latency answers.' },
+  { id: 'ollama', name: 'Ollama (Local)', desc: '100% offline inference at localhost:11434.' },
+  { id: 'custom', name: 'Custom Endpoint', desc: 'OpenRouter, LM Studio, vLLM, or LiteLLM.' },
+];
+
+export function SettingsModal({
+  open,
+  tab,
+  onTabChange,
+  onClose,
+  account,
+  onUpdateAccount,
+  onSignOut,
+  state,
+  activeModeId,
+  onSelectMode,
+  onUpdateSettings,
+  onUpdateProfile,
+  onAddFile,
+  onDeleteFile,
+  onAddMode,
+  onDeleteMode,
+  onToggleAction,
+  onAddAction,
+  onDeleteAction,
+  onAddSkill,
+  onDeleteSkill,
+  onOpenMeeting,
+  onResetAll,
+}: SettingsModalProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [editName, setEditName] = useState(account.name);
+  const [editRole, setEditRole] = useState(account.roleTitle);
+  const [savedFlag, setSavedFlag] = useState(false);
+
+  useEffect(() => {
+    setEditName(account.name);
+    setEditRole(account.roleTitle);
+  }, [account]);
+
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (open && !d.open) {
+      d.showModal();
+      d.focus();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  const s = state.settings;
+  const p = s.providers;
+  const setProvider = (patch: Partial<AppSettings['providers']>) =>
+    onUpdateSettings({ ...s, providers: { ...p, ...patch } });
+
+  return (
+    <dialog
+      ref={dialogRef}
+      tabIndex={-1}
+      className="insync-dialog insync-dialog-xl focus:outline-none"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === dialogRef.current) onClose(); }}
+      aria-label="InSync Settings"
+    >
+      <div className="rounded-3xl glass-panel overflow-hidden flex flex-col md:flex-row h-[min(86vh,760px)]">
+        {/* Sidebar */}
+        <aside
+          className="md:w-[232px] shrink-0 border-b md:border-b-0 md:border-r p-3 flex flex-col justify-between gap-2 overflow-x-auto md:overflow-y-auto custom-scroll"
+          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="space-y-1">
+            <div className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider hidden md:block" style={{ color: 'var(--text-muted)' }}>
+              Settings
+            </div>
+            <div className="flex md:flex-col gap-1">
+              {NAV_TABS.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onTabChange(item.id)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    style={{
+                      background: active ? 'var(--bg-active)' : 'transparent',
+                      color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: active ? 'var(--accent-cyan)' : 'var(--text-muted)' }} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center gap-2.5 px-3 py-2.5 rounded-xl border" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)' }}>
+            <span
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-slate-950 shrink-0"
+              style={{ background: account.avatarColor }}
+            >
+              {account.name.slice(0, 2).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold truncate">{account.name}</div>
+              <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {account.isGuest ? 'Guest Demo' : account.email}
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <div className="flex-1 flex flex-col min-w-0" style={{ background: 'var(--bg-header)' }}>
+          <div className="flex items-center justify-between px-6 py-4 border-b shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
+            <h2 className="text-sm font-bold m-0">
+              {NAV_TABS.find((t) => t.id === tab)?.label}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close settings"
+              className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto custom-scroll p-6 space-y-5">
+            {tab === 'general' && (
+              <div className="space-y-4 max-w-2xl">
+                <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <div className="text-xs font-semibold">Appearance Theme</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Switch between Obsidian Dark and Porcelain Light.</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' })}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer hover:bg-white/10"
+                    style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}
+                  >
+                    {s.theme === 'dark' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+                    {s.theme === 'dark' ? 'Dark' : 'Light'}
+                  </button>
+                </div>
+
+                <div className="rounded-2xl p-4 border space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="text-xs font-semibold">Answer Length</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['shorter', 'smart', 'longer'] as AnswerLength[]).map((len) => (
+                      <button
+                        key={len}
+                        type="button"
+                        onClick={() => onUpdateSettings({ ...s, answerLength: len })}
+                        className="py-2 rounded-xl text-xs font-medium capitalize border cursor-pointer"
+                        style={{
+                          background: s.answerLength === len ? 'var(--bg-active)' : 'var(--bg-input)',
+                          borderColor: s.answerLength === len ? 'var(--border-accent)' : 'var(--border-subtle)',
+                        }}
+                      >
+                        {len}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <div className="text-xs font-semibold">Hands-Free Auto Answer</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Automatically respond when a genuine question is detected.</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={s.autoAnswer}
+                    onChange={(e) => onUpdateSettings({ ...s, autoAnswer: e.target.checked })}
+                    className="accent-sky-400 w-4 h-4 cursor-pointer"
+                  />
+                </div>
+
+                <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <div className="text-xs font-semibold">Show Real-Time Latency Trace</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Display TTFT, STT, RAG routing ms, and tokens/sec on answers.</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={s.showLatencyTrace}
+                    onChange={(e) => onUpdateSettings({ ...s, showLatencyTrace: e.target.checked })}
+                    className="accent-sky-400 w-4 h-4 cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+
+            {tab === 'providers' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {PROVIDERS.map((item) => {
+                    const active = p.activeProvider === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setProvider({ activeProvider: item.id })}
+                        className="text-left rounded-2xl p-4 border transition-colors cursor-pointer space-y-1"
+                        style={{
+                          background: active ? 'var(--bg-active)' : 'var(--bg-elevated)',
+                          borderColor: active ? 'var(--border-accent)' : 'var(--border-subtle)',
+                        }}
+                      >
+                        <div className="text-xs font-semibold">{item.name}</div>
+                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {item.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {p.activeProvider === 'gemini' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="password" value={p.geminiKey} onChange={(e) => setProvider({ geminiKey: e.target.value })} placeholder="Gemini API Key (AIza…)" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="text" value={p.geminiModel} onChange={(e) => setProvider({ geminiModel: e.target.value })} placeholder="gemini-2.5-flash" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                  </div>
+                )}
+                {p.activeProvider === 'openai' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="password" value={p.openaiKey} onChange={(e) => setProvider({ openaiKey: e.target.value })} placeholder="OpenAI API Key (sk-…)" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="text" value={p.openaiModel} onChange={(e) => setProvider({ openaiModel: e.target.value })} placeholder="gpt-4o-mini" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                  </div>
+                )}
+                {p.activeProvider === 'groq' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="password" value={p.groqKey} onChange={(e) => setProvider({ groqKey: e.target.value })} placeholder="Groq API Key (gsk_…)" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="text" value={p.groqModel} onChange={(e) => setProvider({ groqModel: e.target.value })} placeholder="llama-3.3-70b-versatile" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                  </div>
+                )}
+                {p.activeProvider === 'ollama' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="text" value={p.ollamaUrl} onChange={(e) => setProvider({ ollamaUrl: e.target.value })} placeholder="http://localhost:11434" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="text" value={p.ollamaModel} onChange={(e) => setProvider({ ollamaModel: e.target.value })} placeholder="llama3.2" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                  </div>
+                )}
+                {p.activeProvider === 'custom' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input type="text" value={p.customUrl} onChange={(e) => setProvider({ customUrl: e.target.value })} placeholder="Endpoint URL" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="password" value={p.customKey} onChange={(e) => setProvider({ customKey: e.target.value })} placeholder="Bearer Key" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    <input type="text" value={p.customModel} onChange={(e) => setProvider({ customModel: e.target.value })} placeholder="Model ID" className="px-3 py-2.5 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'overlay' && (
+              <div className="space-y-4 max-w-2xl">
+                <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <div className="text-xs font-semibold">Undetectable Stealth Indicator</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Enables stealth border locally; OS window exclusion applies in the Electron wrapper.</div>
+                  </div>
+                  <input type="checkbox" checked={s.stealthMode} onChange={(e) => onUpdateSettings({ ...s, stealthMode: e.target.checked })} className="accent-emerald-400 w-4 h-4 cursor-pointer" />
+                </div>
+
+                <div className="rounded-2xl p-4 border space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold">Overlay Opacity</span>
+                    <span className="font-mono">{Math.round(s.overlayOpacity * 100)}%</span>
+                  </div>
+                  <input type="range" min={0.55} max={1} step={0.05} value={s.overlayOpacity} onChange={(e) => onUpdateSettings({ ...s, overlayOpacity: Number(e.target.value) })} className="w-full accent-sky-400 cursor-pointer" />
+                </div>
+
+                <div className="rounded-2xl p-4 border space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <label className="text-xs font-semibold block">Desktop Process Disguise Label</label>
+                  <select value={s.processDisguise} onChange={(e) => onUpdateSettings({ ...s, processDisguise: e.target.value as AppSettings['processDisguise'] })} className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}>
+                    <option value="none">InSync (Default)</option>
+                    <option value="Terminal">Terminal</option>
+                    <option value="Activity Monitor">Activity Monitor</option>
+                    <option value="System Settings">System Settings</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {(tab === 'profile' || tab === 'knowledge') && (
+              <KnowledgeHub
+                meetings={state.meetings}
+                files={state.files}
+                profile={state.profile}
+                onUpdateProfile={onUpdateProfile}
+                onAddFile={onAddFile}
+                onDeleteFile={onDeleteFile}
+                onOpenMeeting={(id) => {
+                  onOpenMeeting(id);
+                  onClose();
+                }}
+              />
+            )}
+
+            {(tab === 'modes' || tab === 'actions') && (
+              <ModesStudio
+                modes={state.modes}
+                activeModeId={activeModeId}
+                onSelectMode={onSelectMode}
+                onAddMode={onAddMode}
+                onDeleteMode={onDeleteMode}
+                actions={state.overlayActions}
+                onToggleAction={onToggleAction}
+                onAddAction={onAddAction}
+                onDeleteAction={onDeleteAction}
+                skills={state.skills}
+                onAddSkill={onAddSkill}
+                onDeleteSkill={onDeleteSkill}
+              />
+            )}
+
+            {tab === 'account' && (
+              <div className="space-y-4 max-w-2xl">
+                <div className="rounded-2xl p-5 border space-y-4" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center gap-3.5">
+                    <span className="w-12 h-12 rounded-full flex items-center justify-center text-base font-bold text-slate-950" style={{ background: account.avatarColor }}>
+                      {account.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <div>
+                      <div className="text-sm font-bold">{account.name}</div>
+                      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {account.email} · {account.isGuest ? 'Guest Demo Workspace' : 'Local Encrypted Vault'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="space-y-1">
+                      <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Display Name</span>
+                      <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Role / Title</span>
+                      <input type="text" value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdateAccount(editName, editRole);
+                        setSavedFlag(true);
+                        setTimeout(() => setSavedFlag(false), 1800);
+                      }}
+                      className="brand-btn px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
+                    >
+                      {savedFlag ? 'Profile Saved!' : 'Save Profile'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSignOut();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border cursor-pointer hover:bg-rose-500/15 text-rose-300"
+                      style={{ borderColor: 'rgba(251,113,133,0.35)' }}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl p-5 border space-y-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                    <Shield className="w-4 h-4" />
+                    Local Data Vault
+                  </div>
+                  <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    Export your entire isolated account vault (meetings, modes, skills, resume, settings) as JSON or reset it to factory defaults.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => downloadTextFile(`insync-${account.id}-backup.json`, JSON.stringify(state, null, 2), 'application/json')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/10" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}>
+                      <Download className="w-3.5 h-3.5" /> Export Backup
+                    </button>
+                    <button type="button" onClick={onResetAll} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-rose-500/20 text-rose-400" style={{ borderColor: 'rgba(251,113,133,0.35)' }}>
+                      <Trash2 className="w-3.5 h-3.5" /> Reset Vault
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'about' && <AboutSection />}
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+}

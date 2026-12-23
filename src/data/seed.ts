@@ -227,8 +227,9 @@ export const DEFAULT_CALENDAR: CalendarEvent[] = [
   {
     id: 'cal-1',
     title: 'Senior Frontend System Design — Stripe',
-    startTime: '14:00',
-    endTime: '15:00',
+    dateLabel: 'Today',
+    startTime: '4:30 PM',
+    endTime: '5:30 PM',
     platform: 'Google Meet',
     participants: ['Maya Chen (Staff Eng)', 'You'],
     modeId: 'system-design',
@@ -237,8 +238,9 @@ export const DEFAULT_CALENDAR: CalendarEvent[] = [
   {
     id: 'cal-2',
     title: 'Technical Coding Round — Linear',
-    startTime: '16:30',
-    endTime: '17:15',
+    dateLabel: 'Tomorrow',
+    startTime: '11:00 AM',
+    endTime: '11:45 AM',
     platform: 'Zoom',
     participants: ['David Park (Eng Manager)', 'You'],
     modeId: 'tech-interview',
@@ -247,8 +249,9 @@ export const DEFAULT_CALENDAR: CalendarEvent[] = [
   {
     id: 'cal-3',
     title: 'Q1 Product Architecture Sync',
-    startTime: '18:00',
-    endTime: '18:45',
+    dateLabel: 'Friday',
+    startTime: '3:00 PM',
+    endTime: '3:45 PM',
     platform: 'Microsoft Teams',
     participants: ['Priya Nair', 'Alex Rivera', 'You'],
     modeId: 'standup',
@@ -539,8 +542,15 @@ export const LIVE_SIMULATION_SCENARIOS: Record<string, LiveScenarioStep[]> = {
 };
 
 export function createInitialState(): AppState {
+  const now = Date.now();
+  const seededMeetings = DEFAULT_MEETINGS.map((m, idx) => ({
+    ...m,
+    date: new Date(now - (idx === 0 ? 18 * 60 * 1000 : idx === 1 ? 26 * 3600 * 1000 : 72 * 3600 * 1000)).toISOString(),
+  }));
+
   return {
-    meetings: DEFAULT_MEETINGS,
+    meetings: seededMeetings,
+    calendar: DEFAULT_CALENDAR,
     modes: DEFAULT_MODES,
     overlayActions: DEFAULT_OVERLAY_ACTIONS,
     skills: DEFAULT_SKILLS,
@@ -552,13 +562,14 @@ export function createInitialState(): AppState {
       autoAnswer: true,
       stealthMode: false,
       processDisguise: 'none',
-      overlayOpacity: 0.92,
+      overlayOpacity: 0.94,
       overlayVisible: false,
       sttEngine: 'simulation',
       screenshotPrompt: 'Analyze this screen carefully. If it shows a coding problem, give the optimal solution with explanation and Big-O complexity. If it shows slides or architecture, summarize the key point and suggest what to say.',
       showLatencyTrace: true,
       responseLanguage: 'English',
       userName: 'Gunjan',
+      calendarConnected: false,
       providers: {
         activeProvider: 'simulation',
         geminiKey: '',

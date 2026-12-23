@@ -4,6 +4,7 @@ import {
   BookOpen,
   FileText,
   Home,
+  Info,
   Layers,
   Mic,
   Search,
@@ -11,12 +12,14 @@ import {
   Sparkles,
   SunMoon,
 } from 'lucide-react';
-import type { MeetingRecord, NavView, PersonaMode, SlashSkill } from '../types';
+import type { MeetingRecord, PersonaMode, SettingsTab, SlashSkill } from '../types';
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
-  onNavigate: (view: NavView) => void;
+  onGoHome: () => void;
+  onStartLive: () => void;
+  onOpenSettings: (tab: SettingsTab) => void;
   onSelectMode: (modeId: string) => void;
   onSelectMeeting: (meetingId: string) => void;
   onToggleOverlay: () => void;
@@ -39,7 +42,9 @@ interface PaletteItem {
 export function CommandPalette({
   open,
   onClose,
-  onNavigate,
+  onGoHome,
+  onStartLive,
+  onOpenSettings,
   onSelectMode,
   onSelectMeeting,
   onToggleOverlay,
@@ -67,12 +72,12 @@ export function CommandPalette({
 
   const items = useMemo<PaletteItem[]>(() => {
     const navItems: PaletteItem[] = [
-      { id: 'n-hub', group: 'Navigate', label: 'Command Hub', hint: 'Home & upcoming calls', icon: Home, action: () => onNavigate('hub') },
-      { id: 'n-studio', group: 'Navigate', label: 'Live Studio', hint: 'Dual audio & real-time copilot', icon: Mic, action: () => onNavigate('studio') },
-      { id: 'n-meetings', group: 'Navigate', label: 'Meetings Archive', hint: 'Transcripts & summaries', icon: FileText, action: () => onNavigate('meetings') },
-      { id: 'n-rag', group: 'Navigate', label: 'Knowledge & RAG', hint: 'Search history & JD match', icon: BookOpen, action: () => onNavigate('knowledge') },
-      { id: 'n-modes', group: 'Navigate', label: 'Modes & Actions', hint: 'Personas, buttons & skills', icon: Layers, action: () => onNavigate('modes') },
-      { id: 'n-settings', group: 'Navigate', label: 'Settings', hint: 'BYOK providers & privacy', icon: Settings, action: () => onNavigate('settings') },
+      { id: 'n-home', group: 'Navigate', label: 'My InSync (Home Launcher)', hint: 'Meetings feed', icon: Home, action: onGoHome },
+      { id: 'n-studio', group: 'Navigate', label: 'Start InSync (Live Studio)', hint: 'Dual audio & copilot', icon: Mic, action: onStartLive },
+      { id: 'n-rag', group: 'Settings & Tools', label: 'Knowledge & Local RAG', hint: 'Search history & files', icon: BookOpen, action: () => onOpenSettings('knowledge') },
+      { id: 'n-modes', group: 'Settings & Tools', label: 'Modes & Custom Personas', hint: '9 built-in + custom', icon: Layers, action: () => onOpenSettings('modes') },
+      { id: 'n-providers', group: 'Settings & Tools', label: 'AI Providers (BYOK / Ollama)', hint: 'Configure keys', icon: Settings, action: () => onOpenSettings('providers') },
+      { id: 'n-about', group: 'Settings & Tools', label: 'About & Developer Skills', hint: 'Gunjannnn30', icon: Info, action: () => onOpenSettings('about') },
       { id: 'q-overlay', group: 'Quick Actions', label: 'Toggle Floating Overlay HUD', hint: 'Ctrl/Cmd + B', icon: Sparkles, action: onToggleOverlay },
       { id: 'q-theme', group: 'Quick Actions', label: 'Switch Dark / Light Theme', hint: 'Appearance', icon: SunMoon, action: onToggleTheme },
     ];
@@ -85,7 +90,7 @@ export function CommandPalette({
       icon: Sparkles,
       action: () => {
         onSelectMode(m.id);
-        onNavigate('studio');
+        onStartLive();
       },
     }));
 
@@ -116,7 +121,7 @@ export function CommandPalette({
         item.hint.toLowerCase().includes(q) ||
         item.group.toLowerCase().includes(q)
     );
-  }, [meetings, modes, skills, query, onNavigate, onSelectMeeting, onSelectMode, onToggleOverlay, onToggleTheme, onRunSkill]);
+  }, [meetings, modes, skills, query, onGoHome, onStartLive, onOpenSettings, onSelectMeeting, onSelectMode, onToggleOverlay, onToggleTheme, onRunSkill]);
 
   const groups = useMemo(() => {
     const map = new Map<string, PaletteItem[]>();
@@ -132,39 +137,30 @@ export function CommandPalette({
     <dialog
       ref={dialogRef}
       className="insync-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose();
-      }}
-      aria-label="InSync Command Palette"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === dialogRef.current) onClose(); }}
+      aria-label="InSync Spotlight Search"
     >
       <div className="rounded-2xl glass-panel overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-indigo)' }} />
+          <Search className="w-4 h-4 shrink-0 text-sky-400" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a meeting, switch mode, run a /skill…"
+            placeholder="Search meetings, switch mode, open settings, run a /skill…"
             className="flex-1 bg-transparent text-sm focus:outline-none"
             style={{ color: 'var(--text-primary)' }}
           />
-          <button
-            type="button"
-            onClick={onClose}
-            className="kbd-pill cursor-pointer hover:bg-white/10"
-          >
+          <button type="button" onClick={onClose} className="kbd-pill cursor-pointer hover:bg-white/10">
             Esc
           </button>
         </div>
         <div className="max-h-[420px] overflow-y-auto custom-scroll p-2 space-y-3">
           {groups.length === 0 ? (
             <div className="py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-              No matching commands for “{query}”.
+              No matching results for “{query}”.
             </div>
           ) : (
             groups.map(([group, groupItems]) => (
@@ -179,17 +175,12 @@ export function CommandPalette({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => {
-                          item.action();
-                          onClose();
-                        }}
+                        onClick={() => { item.action(); onClose(); }}
                         className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer hover:bg-white/8"
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-cyan)' }} />
-                          <span className="text-[13px] font-medium truncate" style={{ color: 'var(--text-primary)' }}>
-                            {item.label}
-                          </span>
+                          <Icon className="w-4 h-4 shrink-0 text-sky-400" />
+                          <span className="text-[13px] font-medium truncate">{item.label}</span>
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
                           <span className="text-[11px] max-w-[160px] truncate hidden sm:inline" style={{ color: 'var(--text-muted)' }}>

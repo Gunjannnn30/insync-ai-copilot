@@ -1,85 +1,98 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BookOpen,
-  FileText,
-  Home,
-  Layers,
-  Mic,
+  ArrowLeft,
   Moon,
   Search,
   Settings,
-  Sparkles,
   Sun,
 } from 'lucide-react';
 import type {
+  AppRoute,
   AppState,
+  CalendarEvent,
   CopilotMessage,
   MeetingRecord,
-  NavView,
   OverlayAction,
   PersonaMode,
+  SettingsTab,
   SlashSkill,
   TranscriptEntry,
+  UserAccount,
 } from './types';
-import { DEFAULT_CALENDAR } from './data/seed';
+import {
+  GUEST_ACCOUNT,
+  getActiveSession,
+  setActiveSession,
+  signOutAccount,
+  updateAccountProfile,
+} from './lib/auth';
 import { clearAppState, loadAppState, saveAppState } from './lib/storage';
 import { generateCopilotAnswer } from './lib/ai';
-import { BrandLogo } from './components/BrandLogo';
+import { AuthView } from './components/AuthView';
+import { HomeLauncher } from './components/HomeLauncher';
+import { SettingsModal } from './components/SettingsModal';
+import { CalendarModal } from './components/CalendarModal';
 import { OverlayHUD } from './components/OverlayHUD';
 import { CommandPalette } from './components/CommandPalette';
-import { CommandHub } from './components/views/CommandHub';
 import { LiveStudio } from './components/views/LiveStudio';
 import { MeetingsArchive } from './components/views/MeetingsArchive';
-import { KnowledgeHub } from './components/views/KnowledgeHub';
-import { ModesStudio } from './components/views/ModesStudio';
-import { SettingsView } from './components/views/SettingsView';
 
-const NAV_ITEMS: { id: NavView; label: string; short: string; icon: typeof Home }[] = [
-  { id: 'hub', label: 'Command Hub', short: 'Hub', icon: Home },
-  { id: 'studio', label: 'Live Studio', short: 'Live', icon: Mic },
-  { id: 'meetings', label: 'Meetings', short: 'Notes', icon: FileText },
-  { id: 'knowledge', label: 'Knowledge & RAG', short: 'RAG', icon: BookOpen },
-  { id: 'modes', label: 'Modes & Actions', short: 'Modes', icon: Layers },
-  { id: 'settings', label: 'Settings', short: 'Config', icon: Settings },
-];
+function resolveInitialAccount(): UserAccount | null {
+  const existing = getActiveSession();
+  if (existing) return existing;
+  const params = new URLSearchParams(window.location.search);
+  // Allow direct preview deep links to enter Guest workspace automatically
+  if (params.get('demo') === '1' || params.get('sample') === '1' || params.get('overlay') === '1' || params.get('settings')) {
+    setActiveSession(GUEST_ACCOUNT);
+    return GUEST_ACCOUNT;
+  }
+  return null;
+}
 
-const VALID_VIEWS: NavView[] = ['hub', 'studio', 'meetings', 'knowledge', 'modes', 'settings'];
-
-function getInitialView(): NavView {
-  const h = window.location.hash.replace('#', '').toLowerCase() as NavView;
-  return VALID_VIEWS.includes(h) ? h : 'hub';
+function resolveInitialRoute(): AppRoute {
+  const h = window.location.hash.replace('#', '').toLowerCase();
+  if (h === 'studio') return 'studio';
+  if (h === 'meetings' || h === 'meeting-detail') return 'meeting-detail';
+  return 'home';
 }
 
 export function App() {
+  const [account, setAccount] = useState<UserAccount | null>(resolveInitialAccount);
   const [state, setState] = useState<AppState>(() => {
-    const loaded = loadAppState();
+    const acc = resolveInitialAccount();
+    const loaded = loadAppState(acc?.id, acc?.name);
     const params = new URLSearchParams(window.location.search);
-    if (params.get('overlay') === '1') {
-      return { ...loaded, settings: { ...loaded.settings, overlayVisible: true } };
-    }
-    if (params.get('theme') === 'light') {
-      return { ...loaded, settings: { ...loaded.settings, theme: 'light' } };
-    }
+    if (params.get('overlay') === '1') loaded.settings.overlayVisible = true;
+    if (params.get('theme') === 'light') loaded.settings.theme = 'light';
     return loaded;
   });
-  const [view, setView] = useState<NavView>(getInitialView);
-  const [activeModeId, setActiveModeId] = useState<string>('system-design');
-  const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(() => loadAppState().meetings[0]?.id ?? null);
-  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Live Studio session state
+  const [route, setRoute] = useState<AppRoute>(resolveInitialRoute);
+  const [activeModeId, setActiveModeId] = useState<string>('system-design');
+  const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(() => state.meetings[0]?.id ?? null);
+
+  // Modals
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() => Boolean(new URLSearchParams(window.location.search).get('settings')));
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
+    const s = new URLSearchParams(window.location.search).get('settings') as SettingsTab | null;
+    return s ?? 'general';
+  });
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  // Live Studio state
   const [sessionActive, setSessionActive] = useState(() => new URLSearchParams(window.location.search).get('sample') === '1');
   const [sessionTitle, setSessionTitle] = useState('Senior System Design — Live Session');
-  const [sessionMs, setSessionMs] = useState(() => (new URLSearchParams(window.location.search).get('sample') === '1' ? 142000 : 0));
+  const [sessionMs, setSessionMs] = useState(() => (new URLSearchParams(window.location.search).get('sample') === '1' ? 147000 : 0));
   const [transcript, setTranscript] = useState<TranscriptEntry[]>(() => {
     if (new URLSearchParams(window.location.search).get('sample') === '1') {
-      return loadAppState().meetings[0]?.transcript ?? [];
+      return state.meetings[0]?.transcript ?? [];
     }
     return [];
   });
   const [copilotMessages, setCopilotMessages] = useState<CopilotMessage[]>(() => {
     if (new URLSearchParams(window.location.search).get('sample') === '1') {
-      return loadAppState().meetings[0]?.copilotHistory ?? [];
+      return state.meetings[0]?.copilotHistory ?? [];
     }
     return [];
   });
@@ -88,24 +101,26 @@ export function App() {
   const [screenPreviewUrl, setScreenPreviewUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${view}`);
-  }, [view]);
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
+    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2500);
   }, []);
 
-  // Persist locally
+  // Persist isolated per-user vault
   useEffect(() => {
-    saveAppState(state);
-  }, [state]);
+    if (account) saveAppState(state, account.id);
+  }, [state, account]);
 
   // Apply theme
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.settings.theme);
   }, [state.settings.theme]);
+
+  // Sync URL hash
+  useEffect(() => {
+    if (!account) return;
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${route}`);
+  }, [route, account]);
 
   // Live session timer
   useEffect(() => {
@@ -117,11 +132,33 @@ export function App() {
   const activeMode: PersonaMode =
     state.modes.find((m) => m.id === activeModeId) ?? state.modes[0];
 
+  const handleAuthenticated = (acc: UserAccount) => {
+    setAccount(acc);
+    const vault = loadAppState(acc.id, acc.name);
+    setState(vault);
+    setSelectedMeetingId(vault.meetings[0]?.id ?? null);
+    setRoute('home');
+    showToast(`Welcome, ${acc.name.split(' ')[0]}!`);
+  };
+
+  const handleSignOut = () => {
+    signOutAccount();
+    setAccount(null);
+    setSessionActive(false);
+    setTranscript([]);
+    setCopilotMessages([]);
+  };
+
   const handleToggleOverlay = useCallback(() => {
     setState((prev) => ({
       ...prev,
       settings: { ...prev.settings, overlayVisible: !prev.settings.overlayVisible },
     }));
+  }, []);
+
+  const handleOpenSettings = useCallback((tab: SettingsTab = 'general') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
   }, []);
 
   const handleCaptureScreen = useCallback(async () => {
@@ -134,21 +171,21 @@ export function App() {
         const canvas = document.createElement('canvas');
         canvas.width = Math.min(1280, video.videoWidth || 960);
         canvas.height = Math.round((canvas.width / (video.videoWidth || 16)) * (video.videoHeight || 9));
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
         setScreenPreviewUrl(canvas.toDataURL('image/png'));
         stream.getTracks().forEach((t) => t.stop());
         showToast('Screen snapshot captured locally (never uploaded).');
         return;
       } catch {
-        // User canceled or denied display capture
+        // canceled
       }
     }
     showToast('Screen capture canceled or unavailable in this browser.');
   }, [showToast]);
 
-  // Global shortcuts: Ctrl/Cmd+K, Ctrl/Cmd+B, Ctrl/Cmd+H
+  // Global hotkeys
   useEffect(() => {
+    if (!account) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') {
@@ -164,7 +201,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleOverlay, handleCaptureScreen]);
+  }, [account, handleToggleOverlay, handleCaptureScreen]);
 
   const handleAsk = useCallback(
     async (prompt: string, label?: string, screenshot = false, autoTriggered = false) => {
@@ -177,27 +214,13 @@ export function App() {
       if (!autoTriggered) {
         setCopilotMessages((prev) => [
           ...prev,
-          {
-            id: userMsgId,
-            role: 'user',
-            content: prompt,
-            promptLabel: label,
-            timestamp: sessionMs,
-            screenshotAttached: screenshot,
-          },
+          { id: userMsgId, role: 'user', content: prompt, promptLabel: label, timestamp: sessionMs, screenshotAttached: screenshot },
         ]);
       }
 
       setCopilotMessages((prev) => [
         ...prev,
-        {
-          id: botMsgId,
-          role: 'assistant',
-          content: '',
-          timestamp: sessionMs,
-          autoTriggered,
-          streaming: true,
-        },
+        { id: botMsgId, role: 'assistant', content: '', timestamp: sessionMs, autoTriggered, streaming: true },
       ]);
 
       const result = await generateCopilotAnswer({
@@ -212,42 +235,29 @@ export function App() {
         language: state.settings.responseLanguage,
         screenshotAttached: screenshot || Boolean(screenPreviewUrl),
         onToken: (partial) => {
-          setCopilotMessages((prev) =>
-            prev.map((m) => (m.id === botMsgId ? { ...m, content: partial } : m))
-          );
+          setCopilotMessages((prev) => prev.map((m) => (m.id === botMsgId ? { ...m, content: partial } : m)));
         },
       });
 
       setCopilotMessages((prev) =>
         prev.map((m) =>
           m.id === botMsgId
-            ? {
-                ...m,
-                content: result.content,
-                source: result.source,
-                latency: result.latency,
-                streaming: false,
-              }
+            ? { ...m, content: result.content, source: result.source, latency: result.latency, streaming: false }
             : m
         )
       );
 
       setState((prev) => {
-        const nextTotalQ = prev.usageStats.totalQuestions + 1;
-        const nextAvg = Math.round(
-          (prev.usageStats.avgTtftMs * prev.usageStats.totalQuestions + result.latency.ttftMs) / nextTotalQ
-        );
+        const nextQ = prev.usageStats.totalQuestions + 1;
+        const nextAvg = Math.round((prev.usageStats.avgTtftMs * prev.usageStats.totalQuestions + result.latency.ttftMs) / nextQ);
         const key = result.latency.provider.split(' ')[0];
         return {
           ...prev,
           usageStats: {
-            totalQuestions: nextTotalQ,
+            totalQuestions: nextQ,
             totalTokensEst: prev.usageStats.totalTokensEst + result.estimatedTokens,
             avgTtftMs: nextAvg,
-            providerCalls: {
-              ...prev.usageStats.providerCalls,
-              [key]: (prev.usageStats.providerCalls[key] ?? 0) + 1,
-            },
+            providerCalls: { ...prev.usageStats.providerCalls, [key]: (prev.usageStats.providerCalls[key] ?? 0) + 1 },
           },
         };
       });
@@ -262,7 +272,7 @@ export function App() {
     if (modeId) setActiveModeId(modeId);
     if (title) setSessionTitle(title);
     setSessionActive(true);
-    setView('studio');
+    setRoute('studio');
   };
 
   const handleSaveMeeting = () => {
@@ -272,17 +282,15 @@ export function App() {
       date: new Date().toISOString(),
       durationSec: Math.max(60, Math.round(sessionMs / 1000)),
       modeId: activeMode.id,
-      participants: [state.settings.userName || 'You', 'Meeting Guests'],
+      participants: [account?.name || 'You', 'Meeting Guests'],
       summary:
         transcript.length > 0
-          ? `Captured ${transcript.length} turns in ${activeMode.name} mode. Key discussion began with: "${transcript[0].text.slice(0, 140)}…"`
+          ? `Captured ${transcript.length} turns in ${activeMode.name} mode. Opened with: "${transcript[0].text.slice(0, 140)}…"`
           : `Saved session notes and ${copilotMessages.filter((m) => m.role === 'assistant').length} AI answers from ${activeMode.name} mode.`,
-      decisions: [
-        'Session transcript and copilot Visual Answers archived locally to device vault.',
-      ],
+      decisions: ['Session transcript and Visual Answers saved locally to your private account vault.'],
       actionItems: [
-        { id: `ai-${Date.now()}-1`, owner: 'you', text: 'Review follow-up email draft and send recap to participants.', done: false },
-        { id: `ai-${Date.now()}-2`, owner: 'them', text: 'Share feedback and confirm next meeting time.', done: false },
+        { id: `ai-${Date.now()}-1`, owner: 'you', text: 'Review follow-up email draft and send recap.', done: false },
+        { id: `ai-${Date.now()}-2`, owner: 'them', text: 'Confirm next steps and follow-up timing.', done: false },
       ],
       notes: notepad,
       transcript: [...transcript],
@@ -291,185 +299,137 @@ export function App() {
     };
     setState((prev) => ({ ...prev, meetings: [newMeeting, ...prev.meetings] }));
     setSelectedMeetingId(newMeeting.id);
-    showToast('Meeting saved to local archive & RAG index.');
+    showToast('Saved to your personal meeting history.');
   };
 
-  const handleRunSkill = (skill: SlashSkill) => {
-    setView('studio');
-    void handleAsk(skill.prompt, `/${skill.command}`);
-  };
+  // Show Authentication Screen if signed out
+  if (!account) {
+    return <AuthView onAuthenticated={handleAuthenticated} />;
+  }
 
   return (
-    <div className="ambient-bg min-h-screen flex flex-col lg:flex-row">
-      {/* Desktop Sidebar Rail */}
-      <aside
-        className="hidden lg:flex lg:flex-col w-[240px] shrink-0 border-r p-4 justify-between sticky top-0 h-screen"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-canvas)', color: 'var(--text-primary)' }}>
+      {/* Sleek macOS-style Top Window Bar (matches original Natively layout) */}
+      <header
+        className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b flex items-center justify-between gap-4 backdrop-blur-xl"
+        style={{ background: 'var(--bg-header)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="space-y-6">
-          <div className="flex items-center gap-2.5 px-2 pt-1">
-            <BrandLogo size={34} />
-            <div className="min-w-0">
-              <div className="text-[15px] font-bold tracking-tight leading-none">InSync</div>
-              <div className="text-[10px] font-mono mt-1" style={{ color: 'var(--text-muted)' }}>
-                AI Copilot · v1.0
-              </div>
-            </div>
-          </div>
-
+        {/* Left: Back Navigation */}
+        <div className="flex items-center gap-2 min-w-[76px]">
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors hover:bg-white/5"
-            style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+            disabled={route === 'home'}
+            onClick={() => setRoute('home')}
+            title="Back to My InSync"
+            aria-label="Back to home"
+            className="p-2 rounded-full transition-colors cursor-pointer hover:bg-white/10 disabled:opacity-30 disabled:cursor-default"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <span className="inline-flex items-center gap-2">
-              <Search className="w-3.5 h-3.5" />
-              Search…
-            </span>
-            <span className="kbd-pill">Ctrl+K</span>
+            <ArrowLeft className="w-4 h-4" />
           </button>
-
-          <nav aria-label="Main navigation" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setView(item.id)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors cursor-pointer"
-                  style={{
-                    background: active ? 'var(--bg-active)' : 'transparent',
-                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    borderLeft: active ? '2px solid var(--accent-indigo)' : '2px solid transparent',
-                  }}
-                >
-                  <Icon className="w-4 h-4 shrink-0" style={{ color: active ? 'var(--accent-indigo)' : 'var(--text-muted)' }} />
-                  <span className="truncate">{item.label}</span>
-                  {item.id === 'studio' && sessionActive && (
-                    <span className="ml-auto w-2 h-2 rounded-full animate-live-dot" style={{ background: 'var(--accent-emerald)' }} />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Sidebar Footer */}
-        <div className="space-y-2.5 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          <button
-            type="button"
-            onClick={handleToggleOverlay}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10"
-            style={{
-              background: state.settings.overlayVisible ? 'var(--bg-active)' : 'var(--bg-input)',
-              borderColor: state.settings.overlayVisible ? 'var(--border-accent)' : 'var(--border-subtle)',
-              color: state.settings.overlayVisible ? 'var(--accent-indigo)' : 'var(--text-primary)',
-            }}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              Overlay HUD
-            </span>
-            <span className="kbd-pill">Ctrl+B</span>
-          </button>
-
-          <div className="flex items-center justify-between px-2">
-            <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              {state.settings.stealthMode && state.settings.processDisguise !== 'none'
-                ? `Disguised: ${state.settings.processDisguise}`
-                : 'Local Vault Active'}
-            </span>
+          {sessionActive && route !== 'studio' && (
             <button
               type="button"
-              onClick={() =>
-                setState((prev) => ({
-                  ...prev,
-                  settings: { ...prev.settings, theme: prev.settings.theme === 'dark' ? 'light' : 'dark' },
-                }))
-              }
-              title="Toggle theme"
-              className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
-              style={{ color: 'var(--text-secondary)' }}
+              onClick={() => setRoute('studio')}
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/30 cursor-pointer"
             >
-              {state.settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-live-dot" />
+              Live
             </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Top Mobile/Context Header */}
-        <header
-          className="sticky top-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b backdrop-blur-xl"
-          style={{ background: 'var(--bg-glass)', borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="lg:hidden">
-              <BrandLogo size={28} />
-            </div>
-            <span className="text-sm font-semibold truncate">
-              {NAV_ITEMS.find((n) => n.id === view)?.label}
-            </span>
-            <span
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full border"
-              style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)', color: activeMode.color }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: activeMode.color }} />
-              {activeMode.name}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="lg:hidden p-2 rounded-lg border cursor-pointer"
-              style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)' }}
-              aria-label="Open command palette"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleOverlay}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10"
-              style={{
-                background: state.settings.overlayVisible ? 'var(--bg-active)' : 'var(--bg-input)',
-                borderColor: state.settings.overlayVisible ? 'var(--border-accent)' : 'var(--border-strong)',
-                color: state.settings.overlayVisible ? 'var(--accent-indigo)' : 'var(--text-primary)',
-              }}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{state.settings.overlayVisible ? 'Hide HUD' : 'Floating HUD'}</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Active View */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto">
-          {view === 'hub' && (
-            <CommandHub
-              meetings={state.meetings}
-              modes={state.modes}
-              activeMode={activeMode}
-              calendar={DEFAULT_CALENDAR}
-              settings={state.settings}
-              usageStats={state.usageStats}
-              onStartLive={handleStartLive}
-              onOpenMeeting={(id) => {
-                setSelectedMeetingId(id);
-                setView('meetings');
-              }}
-              onNavigate={(v) => setView(v)}
-              onToggleOverlay={handleToggleOverlay}
-            />
           )}
+        </div>
 
-          {view === 'studio' && (
+        {/* Center: Iconic Spotlight Search Pill */}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="flex-1 max-w-[440px] flex items-center gap-2.5 px-4 py-2 rounded-full border text-[13px] cursor-pointer transition-colors hover:bg-white/[0.08]"
+          style={{
+            background: 'var(--bg-input)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <Search className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate flex-1 text-left">Search or ask anything…</span>
+          <span className="kbd-pill hidden sm:inline-flex">Ctrl+K</span>
+        </button>
+
+        {/* Right: Theme + Account Avatar + Settings Gear */}
+        <div className="flex items-center gap-1.5 min-w-[76px] justify-end">
+          <button
+            type="button"
+            onClick={() =>
+              setState((prev) => ({
+                ...prev,
+                settings: { ...prev.settings, theme: prev.settings.theme === 'dark' ? 'light' : 'dark' },
+              }))
+            }
+            title="Toggle Light / Dark theme"
+            aria-label="Toggle theme"
+            className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {state.settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenSettings('account')}
+            title={`${account.name} (${account.isGuest ? 'Guest Demo' : account.email})`}
+            aria-label="Open account settings"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-slate-950 cursor-pointer ring-1 ring-white/20 hover:ring-sky-400 transition-all"
+            style={{ background: account.avatarColor }}
+          >
+            {account.name.slice(0, 2).toUpperCase()}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenSettings('general')}
+            title="Settings"
+            aria-label="Open settings"
+            className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <Settings className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {route === 'home' && (
+          <HomeLauncher
+            meetings={state.meetings}
+            calendar={state.calendar}
+            calendarConnected={state.settings.calendarConnected}
+            stealthMode={state.settings.stealthMode}
+            activeMode={activeMode}
+            onToggleStealth={() => {
+              setState((prev) => ({
+                ...prev,
+                settings: { ...prev.settings, stealthMode: !prev.settings.stealthMode },
+              }));
+              showToast(!state.settings.stealthMode ? 'Undetectable Stealth indicator enabled.' : 'Switched to Detectable mode.');
+            }}
+            onStartLive={handleStartLive}
+            onOpenMeeting={(id) => {
+              setSelectedMeetingId(id);
+              setRoute('meeting-detail');
+            }}
+            onOpenCalendar={() => setCalendarOpen(true)}
+            onOpenSettings={handleOpenSettings}
+            onToggleOverlay={handleToggleOverlay}
+            onRefresh={() => {
+              setState(loadAppState(account.id, account.name));
+              showToast('Local vault refreshed.');
+            }}
+          />
+        )}
+
+        {route === 'studio' && (
+          <div className="max-w-[1380px] mx-auto p-4 sm:p-6">
             <LiveStudio
               sessionActive={sessionActive}
               setSessionActive={setSessionActive}
@@ -500,9 +460,11 @@ export function App() {
                 }))
               }
             />
-          )}
+          </div>
+        )}
 
-          {view === 'meetings' && (
+        {route === 'meeting-detail' && (
+          <div className="max-w-[1320px] mx-auto p-4 sm:p-6">
             <MeetingsArchive
               meetings={state.meetings}
               selectedId={selectedMeetingId}
@@ -512,132 +474,21 @@ export function App() {
                   ...prev,
                   meetings: prev.meetings.map((m) =>
                     m.id === mtgId
-                      ? {
-                          ...m,
-                          actionItems: m.actionItems.map((a) =>
-                            a.id === taskId ? { ...a, done: !a.done } : a
-                          ),
-                        }
+                      ? { ...m, actionItems: m.actionItems.map((a) => (a.id === taskId ? { ...a, done: !a.done } : a)) }
                       : m
                   ),
                 }))
               }
               onDeleteMeeting={(mtgId) => {
-                setState((prev) => ({
-                  ...prev,
-                  meetings: prev.meetings.filter((m) => m.id !== mtgId),
-                }));
-                showToast('Meeting removed from local archive.');
+                setState((prev) => ({ ...prev, meetings: prev.meetings.filter((m) => m.id !== mtgId) }));
+                showToast('Meeting removed from local vault.');
               }}
               modes={state.modes}
-              userName={state.settings.userName}
+              userName={account.name}
             />
-          )}
-
-          {view === 'knowledge' && (
-            <KnowledgeHub
-              meetings={state.meetings}
-              files={state.files}
-              profile={state.profile}
-              onUpdateProfile={(profile) => setState((prev) => ({ ...prev, profile }))}
-              onAddFile={(file) => {
-                setState((prev) => ({ ...prev, files: [file, ...prev.files] }));
-                showToast(`Indexed ${file.name} locally.`);
-              }}
-              onDeleteFile={(id) =>
-                setState((prev) => ({ ...prev, files: prev.files.filter((f) => f.id !== id) }))
-              }
-              onOpenMeeting={(id) => {
-                setSelectedMeetingId(id);
-                setView('meetings');
-              }}
-            />
-          )}
-
-          {view === 'modes' && (
-            <ModesStudio
-              modes={state.modes}
-              activeModeId={activeMode.id}
-              onSelectMode={(id) => {
-                setActiveModeId(id);
-                showToast('Active mode updated.');
-              }}
-              onAddMode={(mode: PersonaMode) => {
-                setState((prev) => ({ ...prev, modes: [...prev.modes, mode] }));
-                showToast(`Created mode "${mode.name}".`);
-              }}
-              onDeleteMode={(id) =>
-                setState((prev) => ({ ...prev, modes: prev.modes.filter((m) => m.id !== id) }))
-              }
-              actions={state.overlayActions}
-              onToggleAction={(id) =>
-                setState((prev) => ({
-                  ...prev,
-                  overlayActions: prev.overlayActions.map((a) =>
-                    a.id === id ? { ...a, enabled: !a.enabled } : a
-                  ),
-                }))
-              }
-              onAddAction={(action: OverlayAction) => {
-                setState((prev) => ({ ...prev, overlayActions: [...prev.overlayActions, action] }));
-                showToast(`Added button "${action.label}".`);
-              }}
-              onDeleteAction={(id) =>
-                setState((prev) => ({
-                  ...prev,
-                  overlayActions: prev.overlayActions.filter((a) => a.id !== id),
-                }))
-              }
-              skills={state.skills}
-              onAddSkill={(skill: SlashSkill) => {
-                setState((prev) => ({ ...prev, skills: [...prev.skills, skill] }));
-                showToast(`Installed /${skill.command}.`);
-              }}
-              onDeleteSkill={(id) =>
-                setState((prev) => ({ ...prev, skills: prev.skills.filter((s) => s.id !== id) }))
-              }
-            />
-          )}
-
-          {view === 'settings' && (
-            <SettingsView
-              settings={state.settings}
-              fullState={state}
-              onUpdate={(settings) => setState((prev) => ({ ...prev, settings }))}
-              onResetAll={() => {
-                setState(clearAppState());
-                setTranscript([]);
-                setCopilotMessages([]);
-                showToast('Workspace reset to factory defaults.');
-              }}
-            />
-          )}
-        </main>
-      </div>
-
-      {/* Mobile Bottom Nav */}
-      <nav
-        aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t flex items-center justify-around px-1 py-2 backdrop-blur-xl"
-        style={{ background: 'var(--bg-glass)', borderColor: 'var(--border-subtle)' }}
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer"
-              style={{ color: active ? 'var(--accent-indigo)' : 'var(--text-muted)' }}
-            >
-              <Icon className="w-4 h-4" />
-              {item.short}
-            </button>
-          );
-        })}
-      </nav>
+          </div>
+        )}
+      </main>
 
       {/* Draggable Floating Overlay HUD */}
       <OverlayHUD
@@ -659,15 +510,17 @@ export function App() {
         onCaptureScreen={() => void handleCaptureScreen()}
       />
 
-      {/* Native Dialog Spotlight Command Palette */}
+      {/* Spotlight Command Palette */}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onNavigate={setView}
+        onGoHome={() => setRoute('home')}
+        onStartLive={() => handleStartLive(activeMode.id)}
+        onOpenSettings={handleOpenSettings}
         onSelectMode={setActiveModeId}
         onSelectMeeting={(id) => {
           setSelectedMeetingId(id);
-          setView('meetings');
+          setRoute('meeting-detail');
         }}
         onToggleOverlay={handleToggleOverlay}
         onToggleTheme={() =>
@@ -679,15 +532,78 @@ export function App() {
         meetings={state.meetings}
         modes={state.modes}
         skills={state.skills}
-        onRunSkill={handleRunSkill}
+        onRunSkill={(skill: SlashSkill) => {
+          setRoute('studio');
+          void handleAsk(skill.prompt, `/${skill.command}`);
+        }}
+      />
+
+      {/* Tabbed Settings Overlay (incl. Account, RAG, Modes, About & Skills) */}
+      <SettingsModal
+        open={settingsOpen}
+        tab={settingsTab}
+        onTabChange={setSettingsTab}
+        onClose={() => setSettingsOpen(false)}
+        account={account}
+        onUpdateAccount={(name, roleTitle) => {
+          const next = updateAccountProfile({ id: account.id, name, roleTitle, avatarColor: account.avatarColor });
+          if (next) {
+            setAccount(next);
+            setState((prev) => ({ ...prev, settings: { ...prev.settings, userName: next.name } }));
+          }
+        }}
+        onSignOut={handleSignOut}
+        state={state}
+        activeModeId={activeMode.id}
+        onSelectMode={(id) => { setActiveModeId(id); showToast('Active mode updated.'); }}
+        onUpdateSettings={(settings) => setState((prev) => ({ ...prev, settings }))}
+        onUpdateProfile={(profile) => setState((prev) => ({ ...prev, profile }))}
+        onAddFile={(file) => { setState((prev) => ({ ...prev, files: [file, ...prev.files] })); showToast(`Indexed ${file.name}.`); }}
+        onDeleteFile={(id) => setState((prev) => ({ ...prev, files: prev.files.filter((f) => f.id !== id) }))}
+        onAddMode={(mode: PersonaMode) => { setState((prev) => ({ ...prev, modes: [...prev.modes, mode] })); showToast(`Created "${mode.name}".`); }}
+        onDeleteMode={(id) => setState((prev) => ({ ...prev, modes: prev.modes.filter((m) => m.id !== id) }))}
+        onToggleAction={(id) =>
+          setState((prev) => ({
+            ...prev,
+            overlayActions: prev.overlayActions.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)),
+          }))
+        }
+        onAddAction={(action: OverlayAction) => { setState((prev) => ({ ...prev, overlayActions: [...prev.overlayActions, action] })); showToast(`Added "${action.label}".`); }}
+        onDeleteAction={(id) => setState((prev) => ({ ...prev, overlayActions: prev.overlayActions.filter((a) => a.id !== id) }))}
+        onAddSkill={(skill: SlashSkill) => { setState((prev) => ({ ...prev, skills: [...prev.skills, skill] })); showToast(`Installed /${skill.command}.`); }}
+        onDeleteSkill={(id) => setState((prev) => ({ ...prev, skills: prev.skills.filter((s) => s.id !== id) }))}
+        onOpenMeeting={(id) => { setSelectedMeetingId(id); setRoute('meeting-detail'); }}
+        onResetAll={() => {
+          setState(clearAppState(account.id, account.name));
+          setTranscript([]);
+          setCopilotMessages([]);
+          showToast('Account vault reset to defaults.');
+        }}
+      />
+
+      {/* Calendar Sync & .ics Importer Modal */}
+      <CalendarModal
+        open={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        connected={state.settings.calendarConnected}
+        onToggleConnect={(calendarConnected) =>
+          setState((prev) => ({ ...prev, settings: { ...prev.settings, calendarConnected } }))
+        }
+        events={state.calendar}
+        modes={state.modes}
+        onAddEvent={(evt: CalendarEvent) => {
+          setState((prev) => ({ ...prev, calendar: [evt, ...prev.calendar] }));
+          showToast(`Added "${evt.title}".`);
+        }}
+        onDeleteEvent={(id) => setState((prev) => ({ ...prev, calendar: prev.calendar.filter((c) => c.id !== id) }))}
       />
 
       {/* Toast */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full glass-panel text-xs font-medium animate-float-in"
-          style={{ borderColor: 'var(--border-accent)', color: 'var(--text-primary)' }}
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full glass-panel text-xs font-medium animate-float-in"
+          style={{ borderColor: 'var(--border-accent)' }}
         >
           {toast}
         </div>

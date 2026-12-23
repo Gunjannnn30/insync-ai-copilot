@@ -1,20 +1,27 @@
 import type { AppState } from '../types';
 import { createInitialState } from '../data/seed';
 
-const STORAGE_KEY = 'insync_workspace_v1';
+const LEGACY_KEY = 'insync_workspace_v1';
 
-export function loadAppState(): AppState {
+function storageKey(userId?: string): string {
+  return userId ? `insync_vault_${userId}` : LEGACY_KEY;
+}
+
+export function loadAppState(userId?: string, userName?: string): AppState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
-    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const raw = window.localStorage.getItem(storageKey(userId));
     const defaults = createInitialState();
+    if (userName) defaults.settings.userName = userName;
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
     return {
       ...defaults,
       ...parsed,
+      calendar: parsed.calendar ?? defaults.calendar,
       settings: {
         ...defaults.settings,
         ...(parsed.settings ?? {}),
+        userName: parsed.settings?.userName || userName || defaults.settings.userName,
         providers: {
           ...defaults.settings.providers,
           ...(parsed.settings?.providers ?? {}),
@@ -38,21 +45,23 @@ export function loadAppState(): AppState {
   }
 }
 
-export function saveAppState(state: AppState): void {
+export function saveAppState(state: AppState, userId?: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(storageKey(userId), JSON.stringify(state));
   } catch {
     // Gracefully ignore storage quota issues
   }
 }
 
-export function clearAppState(): AppState {
+export function clearAppState(userId?: string, userName?: string): AppState {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(storageKey(userId));
   } catch {
     // ignore
   }
-  return createInitialState();
+  const fresh = createInitialState();
+  if (userName) fresh.settings.userName = userName;
+  return fresh;
 }
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8'): void {

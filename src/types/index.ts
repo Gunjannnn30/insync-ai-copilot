@@ -1,4 +1,15 @@
-export type NavView = 'hub' | 'studio' | 'meetings' | 'knowledge' | 'modes' | 'settings';
+export type AppRoute = 'home' | 'studio' | 'meeting-detail';
+
+export type SettingsTab =
+  | 'general'
+  | 'providers'
+  | 'overlay'
+  | 'profile'
+  | 'knowledge'
+  | 'modes'
+  | 'actions'
+  | 'account'
+  | 'about';
 
 export type ProviderId =
   | 'simulation'
@@ -21,12 +32,28 @@ export type SourceBadge =
   | 'JD Match'
   | 'General';
 
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  roleTitle: string;
+  avatarColor: string;
+  createdAt: string;
+  isGuest?: boolean;
+}
+
+export interface StoredCredential {
+  account: UserAccount;
+  salt: string;
+  passwordHash: string;
+}
+
 export interface TranscriptEntry {
   id: string;
   channel: ChannelType;
   speaker: string;
   text: string;
-  timestamp: number; // ms since session start
+  timestamp: number;
   isQuestion?: boolean;
 }
 
@@ -63,7 +90,7 @@ export interface ActionItem {
 export interface MeetingRecord {
   id: string;
   title: string;
-  date: string; // ISO string
+  date: string;
   durationSec: number;
   modeId: string;
   participants: string[];
@@ -123,6 +150,7 @@ export interface ReferenceFile {
 export interface CalendarEvent {
   id: string;
   title: string;
+  dateLabel: string;
   startTime: string;
   endTime: string;
   platform: 'Google Meet' | 'Zoom' | 'Microsoft Teams';
@@ -154,7 +182,7 @@ export interface AppSettings {
   autoAnswer: boolean;
   stealthMode: boolean;
   processDisguise: 'none' | 'Terminal' | 'Activity Monitor' | 'System Settings';
-  overlayOpacity: number; // 0.55 - 1.0
+  overlayOpacity: number;
   overlayVisible: boolean;
   sttEngine: 'browser' | 'simulation';
   screenshotPrompt: string;
@@ -162,6 +190,7 @@ export interface AppSettings {
   showLatencyTrace: boolean;
   responseLanguage: string;
   userName: string;
+  calendarConnected: boolean;
 }
 
 export interface ProfileIntel {
@@ -189,6 +218,7 @@ export interface RequirementCoverage {
 
 export interface AppState {
   meetings: MeetingRecord[];
+  calendar: CalendarEvent[];
   modes: PersonaMode[];
   overlayActions: OverlayAction[];
   skills: SlashSkill[];
