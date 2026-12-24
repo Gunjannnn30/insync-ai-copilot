@@ -39,6 +39,8 @@ export interface GenerateResult {
   latency: LatencyTrace;
   estimatedTokens: number;
   isLive: boolean;
+  isSimulated: boolean;
+  citations: { title: string; type: 'meeting' | 'file' | 'resume'; score: number }[];
 }
 
 export interface ConnectionTestResult {
@@ -47,9 +49,6 @@ export interface ConnectionTestResult {
   message: string;
 }
 
-/**
- * Checks /api/health to detect Vercel proxy & any server-side API keys.
- */
 export async function fetchServerCapabilities(): Promise<ServerCapabilities> {
   try {
     const res = await fetch('/api/health', { cache: 'no-store' });
@@ -101,7 +100,7 @@ export function resolveEffectiveProvider(
       case 'custom':
         return { id, label: 'Custom API', model: providers.customModel || 'gpt-4o-mini', usingServerKey: false, hasKey: Boolean(providers.customUrl.trim()) };
       default:
-        return { id: 'simulation' as ProviderId, label: 'Preview', model: 'demo-preview', usingServerKey: false, hasKey: false };
+        return { id: 'simulation' as ProviderId, label: 'Preview', model: 'preview-mode', usingServerKey: false, hasKey: false };
     }
   };
 
@@ -110,7 +109,6 @@ export function resolveEffectiveProvider(
     if (chosen.hasKey) return chosen;
   }
 
-  // Auto-use server-configured API key if user hasn't pasted their own yet
   if (serverCaps?.defaultProvider) {
     return build(serverCaps.defaultProvider, true);
   }
@@ -120,18 +118,23 @@ export function resolveEffectiveProvider(
 
 function getClientKey(providers: ProviderSettings, id: ProviderId): string {
   switch (id) {
-    case 'gemini':
-      return providers.geminiKey.trim();
-    case 'openai':
-      return providers.openaiKey.trim();
-    case 'anthropic':
-      return providers.anthropicKey.trim();
-    case 'groq':
-      return providers.groqKey.trim();
-    case 'custom':
-      return providers.customKey.trim();
-    default:
-      return '';
+    case 'gemini': return providers.geminiKey.trim();
+    case 'openai': return providers.openaiKey.trim();
+    case 'anthropic': return providers.anthropicKey.trim();
+    case 'groq': return providers.groqKey.trim();
+    case 'custom': return providers.customKey.trim();
+    default: return '';
+  }
+}
+
+function getModelName(providers: ProviderSettings, id: ProviderId): string {
+  switch (id) {
+    case 'gemini': return providers.geminiModel || 'gemini-2.5-flash';
+    case 'openai': return providers.openaiModel || 'gpt-4o-mini';
+    case 'anthropic': return providers.anthropicModel || 'claude-3-5-sonnet-latest';
+    case 'groq': return providers.groqModel || 'llama-3.3-70b-versatile';
+    case 'ollama': return providers.ollamaModel || 'llama3.2';
+    default: return providers.customModel || 'gpt-4o-mini';
   }
 }
 
@@ -156,7 +159,7 @@ function buildSystemPrompt(opts: GenerateOptions, ragContext: string): string {
     opts.profile.companyName ? `Target company: ${opts.profile.companyName}.` : '',
     opts.profile.resumeText ? `Candidate Resume Summary:\n${opts.profile.resumeText.slice(0, 1400)}` : '',
     opts.profile.customNotes ? `Custom Context Notes:\n${opts.profile.customNotes.slice(0, 800)}` : '',
-    ragContext ? `Retrieved Local Knowledge:\n${ragContext}` : '',
+    ragContext ? `Matched Local Notes (cite titles when helpful):\n${ragContext}` : '',
     recentTranscript ? `Live Transcript Window:\n${recentTranscript}` : '',
   ]
     .filter(Boolean)
@@ -175,52 +178,91 @@ function pickSourceBadge(opts: GenerateOptions, ragHitsCount: number): SourceBad
   return 'General';
 }
 
+interface StreamResult {
+  text: string;
+  provider: string;
+  model: string;
+  ttftMs?: number;
+  totalMs: number;
+  tokens?: number;
+  streamed: boolean;
+}
+
+/**
+ * Calls live providers with true SSE / NDJSON token streaming whenever supported,
+ * reporting genuinely measured TTFT (only when streamed) or totalMs (non-streamed).
+ */
 async function callLiveProvider(
   providerId: ProviderId,
   providers: ProviderSettings,
   systemPrompt: string,
   prompt: string,
   imageDataUrl: string | null | undefined,
-  serverCaps?: ServerCapabilities | null
-): Promise<{ text: string; provider: string; model: string; ttftMs: number; tokens?: number }> {
+  serverCaps: ServerCapabilities | null | undefined,
+  onToken?: (fullText: string) => void,
+  preferStream = true
+): Promise<StreamResult> {
   const apiKey = getClientKey(providers, providerId);
-  const model =
-    providerId === 'gemini'
-      ? providers.geminiModel || 'gemini-2.5-flash'
-      : providerId === 'openai'
-        ? providers.openaiModel || 'gpt-4o-mini'
-        : providerId === 'anthropic'
-          ? providers.anthropicModel || 'claude-3-5-sonnet-latest'
-          : providerId === 'groq'
-            ? providers.groqModel || 'llama-3.3-70b-versatile'
-            : providerId === 'ollama'
-              ? providers.ollamaModel || 'llama3.2'
-              : providers.customModel || 'gpt-4o-mini';
+  const model = getModelName(providers, providerId);
+  const t0 = performance.now();
 
-  // Ollama runs directly against localhost
+  // Ollama supports true local NDJSON streaming at localhost:11434
   if (providerId === 'ollama') {
-    const t0 = performance.now();
     const base = (providers.ollamaUrl || 'http://localhost:11434').replace(/\/$/, '');
     const res = await fetch(`${base}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        stream: false,
+        stream: preferStream && Boolean(onToken),
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: prompt },
         ],
       }),
     });
-    if (!res.ok) throw new Error(`Ollama HTTP ${res.status}. Ensure Ollama is running locally with OLLAMA_ORIGINS allowed.`);
+    if (!res.ok) throw new Error(`Ollama HTTP ${res.status}. Ensure Ollama is running with OLLAMA_ORIGINS allowed.`);
+
+    if (preferStream && onToken && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let full = '';
+      let ttftMs: number | undefined;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const parsed = JSON.parse(line) as { message?: { content?: string } };
+            const delta = parsed?.message?.content ?? '';
+            if (delta) {
+              if (ttftMs === undefined) ttftMs = Math.round(performance.now() - t0);
+              full += delta;
+              onToken(full);
+            }
+          } catch {
+            // skip partial line
+          }
+        }
+      }
+      if (!full.trim()) throw new Error('Ollama returned an empty response.');
+      return { text: full, provider: 'Ollama', model, ttftMs, totalMs: Math.round(performance.now() - t0), streamed: true };
+    }
+
     const data = await res.json();
     const text: string = data?.message?.content?.trim() || '';
     if (!text) throw new Error('Ollama returned an empty response.');
-    return { text, provider: 'Ollama', model, ttftMs: Math.round(performance.now() - t0) };
+    onToken?.(text);
+    return { text, provider: 'Ollama', model, totalMs: Math.round(performance.now() - t0), streamed: false };
   }
 
-  // Prefer CORS-free Vercel serverless proxy when available
+  // Prefer hardened Vercel /api/chat proxy with true SSE streaming
   if (serverCaps?.proxyAvailable) {
     const res = await fetch('/api/chat', {
       method: 'POST',
@@ -233,24 +275,92 @@ async function callLiveProvider(
         systemPrompt,
         prompt,
         imageDataUrl: imageDataUrl || null,
+        stream: preferStream && Boolean(onToken),
       }),
     });
-    const data = await res.json() as { text?: string; provider?: string; model?: string; ttftMs?: number; tokens?: number; error?: string };
+
+    const contentType = res.headers.get('content-type') || '';
     if (!res.ok) {
-      throw new Error(data?.error || `Server proxy returned HTTP ${res.status}`);
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errData?.error || `Server proxy returned HTTP ${res.status}.`);
     }
-    if (!data?.text) throw new Error('Provider returned empty response.');
+
+    if (preferStream && onToken && contentType.includes('text/event-stream') && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let full = '';
+      let ttftMs: number | undefined;
+      let meta: { provider?: string; model?: string; ttftMs?: number; totalMs?: number; estTokens?: number } = {};
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split(/\r?\n/);
+        buf = lines.pop() ?? '';
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          try {
+            const payload = JSON.parse(line.slice(5).trim()) as {
+              delta?: string;
+              done?: boolean;
+              error?: string;
+              provider?: string;
+              model?: string;
+              ttftMs?: number;
+              totalMs?: number;
+              estTokens?: number;
+            };
+            if (payload.error) throw new Error(payload.error);
+            if (payload.delta) {
+              if (ttftMs === undefined) ttftMs = Math.round(performance.now() - t0);
+              full += payload.delta;
+              onToken(full);
+            }
+            if (payload.done) {
+              meta = payload;
+            }
+          } catch (e) {
+            if (e instanceof Error && e.message && !e.message.includes('JSON')) throw e;
+          }
+        }
+      }
+
+      if (!full.trim()) throw new Error('Provider returned an empty stream.');
+      return {
+        text: full,
+        provider: meta.provider || providerId,
+        model: meta.model || model,
+        ttftMs: ttftMs ?? meta.ttftMs,
+        totalMs: Math.round(performance.now() - t0),
+        tokens: meta.estTokens,
+        streamed: true,
+      };
+    }
+
+    const data = (await res.json()) as {
+      text?: string;
+      provider?: string;
+      model?: string;
+      totalMs?: number;
+      tokens?: number;
+      error?: string;
+    };
+    if (!data?.text) throw new Error(data?.error || 'Provider returned an empty response.');
+    onToken?.(data.text);
     return {
       text: data.text,
       provider: data.provider || providerId,
       model: data.model || model,
-      ttftMs: data.ttftMs ?? 250,
+      totalMs: Math.round(performance.now() - t0),
       tokens: data.tokens,
+      streamed: false,
     };
   }
 
-  // Direct browser fallback (used in plain local `npm run dev`)
-  const t0 = performance.now();
+  // Direct browser fallback for local `npm run dev` without Vercel functions
   if (providerId === 'gemini') {
     if (!apiKey) throw new Error('Missing Gemini API key.');
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
@@ -273,7 +383,8 @@ async function callLiveProvider(
     if (!res.ok) throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
     const text: string = data?.candidates?.[0]?.content?.parts?.map((pt: { text?: string }) => pt.text ?? '').join('').trim() || '';
     if (!text) throw new Error('Gemini returned empty response.');
-    return { text, provider: 'Gemini', model, ttftMs: Math.round(performance.now() - t0) };
+    onToken?.(text);
+    return { text, provider: 'Gemini', model, totalMs: Math.round(performance.now() - t0), streamed: false };
   }
 
   if (providerId === 'openai' || providerId === 'groq' || providerId === 'custom') {
@@ -303,15 +414,17 @@ async function callLiveProvider(
     if (!res.ok) throw new Error(data?.error?.message || `${providerId.toUpperCase()} HTTP ${res.status}`);
     const text: string = data?.choices?.[0]?.message?.content?.trim() || '';
     if (!text) throw new Error(`${providerId.toUpperCase()} returned empty response.`);
+    onToken?.(text);
     return {
       text,
       provider: providerId === 'groq' ? 'Groq' : providerId === 'openai' ? 'OpenAI' : 'Custom API',
       model,
-      ttftMs: Math.round(performance.now() - t0),
+      totalMs: Math.round(performance.now() - t0),
+      streamed: false,
     };
   }
 
-  throw new Error('Anthropic Claude requires the Vercel /api/chat proxy (deploy or run with `vercel dev`).');
+  throw new Error('Anthropic Claude requires the Vercel /api/chat proxy (deploy to Vercel or run `vercel dev`).');
 }
 
 export async function testProviderConnection(
@@ -320,7 +433,7 @@ export async function testProviderConnection(
   serverCaps?: ServerCapabilities | null
 ): Promise<ConnectionTestResult> {
   if (providerId === 'simulation') {
-    return { ok: true, latencyMs: 12, message: 'Preview Mode is active. Paste an API key or pick Ollama for real live AI answers.' };
+    return { ok: true, latencyMs: 0, message: 'Preview Mode runs locally with sample responses — no live API call made.' };
   }
   const t0 = performance.now();
   try {
@@ -330,12 +443,15 @@ export async function testProviderConnection(
       'You are a connectivity check. Reply concisely with "OK".',
       'Ping. Reply with OK.',
       null,
-      serverCaps
+      serverCaps,
+      undefined,
+      false
     );
+    const ms = Math.round(performance.now() - t0);
     return {
       ok: true,
-      latencyMs: Math.round(performance.now() - t0),
-      message: `Connected to ${res.provider} (${res.model}) in ${Math.round(performance.now() - t0)}ms! Reply: "${res.text.slice(0, 40)}"`,
+      latencyMs: ms,
+      message: `Connected to ${res.provider} (${res.model}) — round-trip ${ms}ms. Reply: "${res.text.slice(0, 40)}"`,
     };
   } catch (err) {
     return {
@@ -350,22 +466,22 @@ function generatePreviewFallback(opts: GenerateOptions, ragContext: string): str
   const q = `${opts.prompt} ${opts.transcript.slice(-2).map((t) => t.text).join(' ')}`.toLowerCase();
 
   if (/diagram|draw|sketch|visual|architecture|chart|flow/.test(q) || (opts.mode.id === 'system-design' && /copilot|latency|notification|pipeline/.test(q))) {
-    return `Here is a sample **System Design Visual Answer** *(connect a live AI key in Settings → AI Providers for custom real-time answers to any question)*:\n\n\`\`\`mermaid\nflowchart LR\n  A["Dual Audio Capture<br/>(Mic + System)"] --> B["Streaming STT<br/>(<180ms)"]\n  B --> C["Local RAG<br/>+ Rolling Context"]\n  C --> D{"AI Router<br/>(/api/chat)"}\n  D -->|Primary| E["Gemini / Groq / GPT / Claude"]\n  D -->|Offline| F["Ollama Local SLM"]\n  E --> G["Live Overlay HUD"]\n  F --> G\n\`\`\`\n\n- **Zero-stall routing:** Pair a fast primary model (Gemini 2.5 Flash or Groq Llama 3.3) with strict timeouts.\n- **Privacy by default:** Raw transcripts and keys stay in your local browser vault.`;
+    return `> **Simulated Preview** — Connect a live AI key in **Settings → AI Providers** for tailored real-time answers.\n\n\`\`\`mermaid\nflowchart LR\n  A["Mic STT / Tab Audio<br/>(Browser APIs)"] --> B["Local Keyword Search<br/>(TF-Cosine)"]\n  B --> C["/api/chat SSE Proxy<br/>(Rate-Limited · HTTPS)"]\n  C --> D["Gemini / Groq / OpenAI / Claude"]\n  C --> E["Ollama Local (Direct)"]\n  D & E --> F["Streaming Copilot UI"]\n\`\`\`\n\n- **Preview only:** This sample diagram is static fixture content, not generated by a live model.`;
   }
 
   if (/interval|meeting room|sweep|overlap/.test(q)) {
-    return `Use a **sweep-line two-pointer** approach:\n\n\`\`\`ts\nfunction minMeetingRooms(intervals: [number, number][]): number {\n  const starts = intervals.map(([s]) => s).sort((a, b) => a - b);\n  const ends = intervals.map(([, e]) => e).sort((a, b) => a - b);\n  let rooms = 0, max = 0, e = 0;\n  for (let s = 0; s < starts.length; s++) {\n    if (starts[s] < ends[e]) max = Math.max(max, ++rooms);\n    else e++;\n  }\n  return max;\n}\n\`\`\`\n\n- **Time:** \`O(n log n)\` · **Space:** \`O(n)\``;
+    return `> **Simulated Preview** — Static sample solution (connect an AI key for live reasoning).\n\n\`\`\`ts\nfunction minMeetingRooms(intervals: [number, number][]): number {\n  const starts = intervals.map(([s]) => s).sort((a, b) => a - b);\n  const ends = intervals.map(([, e]) => e).sort((a, b) => a - b);\n  let rooms = 0, max = 0, e = 0;\n  for (let s = 0; s < starts.length; s++) {\n    if (starts[s] < ends[e]) max = Math.max(max, ++rooms);\n    else e++;\n  }\n  return max;\n}\n\`\`\`\n\n- **Time:** \`O(n log n)\` · **Space:** \`O(n)\``;
   }
 
   if (/recap|summary|what did i miss|tldr/.test(q) && opts.transcript.length > 0) {
-    return `**Live Recap (last ${Math.min(4, opts.transcript.length)} turns)**\n\n${opts.transcript
+    return `> **Simulated Preview Recap** (last ${Math.min(4, opts.transcript.length)} turns — connect an AI key for LLM summarization)\n\n${opts.transcript
       .slice(-4)
       .map((t) => `- **${t.speaker}:** ${t.text}`)
       .join('\n')}`;
   }
 
-  return `> **Preview Mode Active — No Live AI Key Connected Yet**\n> Click **Connect AI Key** (top toolbar or **Settings → AI Providers**) and paste a free **Google Gemini** or **Groq** key (or connect local **Ollama**) to receive real live answers to **“${opts.prompt.slice(0, 90)}”**.\n\n${
-    ragContext ? `**Matched from your local vault:**\n- ${ragContext.split('\n')[0].slice(0, 220)}…` : '- Your question was captured cleanly and indexed locally.\n- Connect a key once — it stays strictly inside your private browser vault and works immediately across **Live Studio**, **Overlay HUD**, and **Screen Snap Vision**.'
+  return `> **Preview Mode — No Live AI Key Connected**\n> Connect a free **Google Gemini** or **Groq** key (or local **Ollama**) in **Settings → AI Providers** to generate a real answer to **“${opts.prompt.slice(0, 90)}”**.\n\n${
+    ragContext ? `**Keyword-matched from your local notes:**\n- ${ragContext.split('\n')[0].slice(0, 220)}…` : '- No live inference request was sent.\n- Once connected, responses stream directly over SSE with real measured latency.'
   }`;
 }
 
@@ -378,12 +494,12 @@ export async function generateCopilotAnswer(opts: GenerateOptions): Promise<Gene
     opts.profile,
     3
   );
-  const routingMs = Math.max(1, Math.round(performance.now() - start));
+  const routingMs = Math.max(0, Math.round(performance.now() - start));
   const ragContext = ragHits.map((h) => `[${h.sourceTitle}]: ${h.snippet}`).join('\n');
+  const citations = ragHits.map((h) => ({ title: h.sourceTitle, type: h.sourceType, score: h.score }));
   const source = pickSourceBadge(opts, ragHits.length);
   const resolved = resolveEffectiveProvider(opts.providers, opts.serverCaps);
 
-  // Use REAL live AI provider whenever configured via BYOK or Server Env Key
   if (resolved.id !== 'simulation' && resolved.hasKey) {
     try {
       const sysPrompt = buildSystemPrompt(opts, ragContext);
@@ -393,74 +509,73 @@ export async function generateCopilotAnswer(opts: GenerateOptions): Promise<Gene
         sysPrompt,
         opts.prompt,
         opts.imageDataUrl,
-        opts.serverCaps
+        opts.serverCaps,
+        opts.onToken,
+        true
       );
-      await streamLocally(live.text, opts.onToken, 9);
       const totalMs = Math.round(performance.now() - start);
       const estTokens = live.tokens ?? Math.max(1, Math.round(live.text.split(/\s+/).length * 1.33));
+      const genWindowMs = live.streamed && live.ttftMs !== undefined ? Math.max(120, totalMs - live.ttftMs) : Math.max(1, totalMs);
       return {
         content: live.text,
         source,
         isLive: true,
+        isSimulated: false,
+        citations,
         estimatedTokens: estTokens,
         latency: {
-          sttMs: 95,
           routingMs,
-          ttftMs: live.ttftMs,
+          ttftMs: live.streamed ? live.ttftMs : undefined,
           totalMs,
-          tokensPerSec: Math.max(24, Math.round((estTokens / Math.max(totalMs, 1)) * 1000)),
+          tokensPerSec: live.streamed ? Math.round((estTokens / genWindowMs) * 1000) : undefined,
           provider: resolved.usingServerKey ? `${live.provider} (Server)` : `${live.provider} (Live)`,
           model: live.model,
+          isSimulated: false,
+          streamed: live.streamed,
         },
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Network error';
-      const errorText = `> **Live Provider Error (${resolved.label}):** ${message}\n\nCheck your API key, quota, or model name inside **Settings → AI Providers** and click **Test Connection**.`;
-      await streamLocally(errorText, opts.onToken, 6);
+      const errorText = `> **Live Provider Error (${resolved.label}):** ${message}\n\nVerify your key, endpoint, quota, or model name in **Settings → AI Providers**, then click **Test Connection**.`;
+      opts.onToken(errorText);
       const totalMs = Math.round(performance.now() - start);
       return {
         content: errorText,
         source: 'General',
         isLive: false,
-        estimatedTokens: 32,
-        latency: { sttMs: 0, routingMs, ttftMs: totalMs, totalMs, tokensPerSec: 0, provider: `${resolved.label} (Error)`, model: resolved.model },
+        isSimulated: false,
+        citations: [],
+        estimatedTokens: 0,
+        latency: {
+          routingMs,
+          totalMs,
+          provider: `${resolved.label} (Error)`,
+          model: resolved.model,
+          isSimulated: false,
+          streamed: false,
+        },
       };
     }
   }
 
-  // Honest Preview Mode fallback prompting user to attach an AI key
+  // Honest simulated preview — zero fabricated latency or throughput numbers
   const fullText = generatePreviewFallback(opts, ragContext);
-  const ttftMs = 140;
-  await new Promise((r) => setTimeout(r, ttftMs));
-  await streamLocally(fullText, opts.onToken, 10);
-  const totalMs = Math.round(performance.now() - start);
-  const estTokens = Math.max(1, Math.round(fullText.split(/\s+/).length * 1.33));
+  opts.onToken(fullText);
 
   return {
     content: fullText,
     source,
     isLive: false,
-    estimatedTokens: estTokens,
+    isSimulated: true,
+    citations,
+    estimatedTokens: 0,
     latency: {
-      sttMs: 0,
       routingMs,
-      ttftMs,
-      totalMs,
-      tokensPerSec: Math.max(60, Math.round((estTokens / Math.max(totalMs, 1)) * 1000)),
-      provider: 'Preview (No Key)',
-      model: 'demo-preview',
+      totalMs: 0,
+      provider: 'Preview Data',
+      model: 'simulated-preview',
+      isSimulated: true,
+      streamed: false,
     },
   };
-}
-
-async function streamLocally(text: string, onToken: (acc: string) => void, chunkDelayMs: number): Promise<void> {
-  const words = text.split(/(\s+)/);
-  let acc = '';
-  const step = Math.max(2, Math.ceil(words.length / 48));
-  for (let i = 0; i < words.length; i += step) {
-    acc += words.slice(i, i + step).join('');
-    onToken(acc);
-    await new Promise((r) => setTimeout(r, chunkDelayMs));
-  }
-  onToken(text);
 }

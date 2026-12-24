@@ -74,7 +74,7 @@ const NAV_TABS: { id: SettingsTab; label: string; icon: typeof Sliders }[] = [
   { id: 'providers', label: 'AI Providers', icon: Cpu },
   { id: 'overlay', label: 'Overlay & Stealth', icon: EyeOff },
   { id: 'profile', label: 'Profile & JD', icon: Sparkles },
-  { id: 'knowledge', label: 'Knowledge & RAG', icon: BookOpen },
+  { id: 'knowledge', label: 'Local Search', icon: BookOpen },
   { id: 'modes', label: 'Modes & Personas', icon: Layers },
   { id: 'actions', label: 'Buttons & Skills', icon: Wand2 },
   { id: 'account', label: 'Account & Data', icon: User },
@@ -342,7 +342,7 @@ export function SettingsModal({
                 <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div>
                     <div className="text-xs font-semibold">Show Real-Time Latency Trace</div>
-                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Display TTFT, STT, RAG routing ms, and tokens/sec on answers.</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Display real measured TTFT (when streamed) or total response ms on live answers.</div>
                   </div>
                   <input
                     type="checkbox"
@@ -367,7 +367,7 @@ export function SettingsModal({
                   <div className="rounded-2xl px-4 py-3 border border-sky-400/30 bg-sky-500/10 text-xs flex items-start gap-2.5" style={{ color: 'var(--text-secondary)' }}>
                     <Zap className="w-4 h-4 shrink-0 text-sky-400 mt-0.5" />
                     <span>
-                      Attach your own API key below (stays strictly in your private browser vault and routes CORS-free via <code>/api/chat</code>). Both <strong>Google Gemini</strong> and <strong>Groq</strong> offer generous <strong>free tiers</strong> for instant live answers.
+                      BYOK keys are stored in browser <code>localStorage</code> (unencrypted) and forwarded over HTTPS to the stateless <code>/api/chat</code> proxy (zero logging or storage) for SSE streaming. Only <strong>Ollama</strong> stays strictly on localhost. Both <strong>Google Gemini</strong> and <strong>Groq</strong> offer free tiers.
                     </span>
                   </div>
                 )}
@@ -529,10 +529,15 @@ export function SettingsModal({
                     )}
 
                     {p.activeProvider === 'custom' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="text" value={p.customUrl} onChange={(e) => setProvider({ customUrl: e.target.value })} placeholder="https://openrouter.ai/api/v1/chat/completions" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
-                        <input type={showKey ? 'text' : 'password'} value={p.customKey} onChange={(e) => setProvider({ customKey: e.target.value })} placeholder="Bearer Key (optional)" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
-                        <input type="text" value={p.customModel} onChange={(e) => setProvider({ customModel: e.target.value })} placeholder="Model ID" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <input type="text" value={p.customUrl} onChange={(e) => setProvider({ customUrl: e.target.value })} placeholder="https://openrouter.ai/api/v1/chat/completions" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                          <input type={showKey ? 'text' : 'password'} value={p.customKey} onChange={(e) => setProvider({ customKey: e.target.value })} placeholder="Bearer Key (optional)" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                          <input type="text" value={p.customModel} onChange={(e) => setProvider({ customModel: e.target.value })} placeholder="Model ID" className="px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }} />
+                        </div>
+                        <p className="text-[11px] m-0" style={{ color: 'var(--text-muted)' }}>
+                          HTTPS only: <code>/api/chat</code> enforces SSRF protection (blocks localhost, private RFC1918 IPs, link-local metadata endpoints, and embedded credentials). For local models, use the Ollama option above.
+                        </p>
                       </div>
                     )}
 
@@ -637,7 +642,7 @@ export function SettingsModal({
                     <div>
                       <div className="text-sm font-bold">{account.name}</div>
                       <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                        {account.email} · {account.isGuest ? 'Guest Demo Workspace' : 'Local Salted Vault'}
+                        {account.email} · {account.isGuest ? 'Guest Demo Workspace' : 'Local Browser Profile (PBKDF2-SHA256 · unencrypted localStorage)'}
                       </div>
                     </div>
                   </div>
@@ -683,10 +688,10 @@ export function SettingsModal({
                 <div className="rounded-2xl p-5 border space-y-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
                     <Shield className="w-4 h-4" />
-                    Local Data Vault
+                    Browser Storage & Data Boundaries
                   </div>
                   <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    Export your entire isolated account vault (meetings, modes, skills, resume, settings) as JSON or reset it to factory defaults.
+                    Meetings, modes, skills, resume, and settings live in browser <code>localStorage</code> as unencrypted JSON separated per local profile (not strong server-side auth or encrypted rest storage). Export a backup or reset this workspace below.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => downloadTextFile(`insync-${account.id}-backup.json`, JSON.stringify(state, null, 2), 'application/json')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/10" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}>

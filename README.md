@@ -2,270 +2,286 @@
 
 <img src="public/favicon.svg" width="96" alt="InSync AI Copilot Logo" />
 
-# InSync v2.2 — Real-Time AI Meeting Copilot & Bot-Free Note Taker
+# InSync v2.3 — Transparent AI Meeting Copilot & Bot-Free Note Taker
 
-**A complete, production-ready, local-first AI interview copilot, live architecture assistant, and zero-bot meeting note taker — featuring salted local authentication, isolated per-user vaults, CORS-free `/api/chat` live AI routing with Vision OCR, Calendar `.ics` sync, dual-channel audio, live Mermaid Visual Answers, floating Overlay HUD, and client-side Local RAG.**
+**A polished, bot-free, browser-first AI meeting copilot and interview workspace — with honest preview vs live labeling, true SSE token streaming via a hardened stateless `/api/chat` proxy, Mic STT + Tab Audio level monitor, Mermaid Visual Answers, floating Overlay HUD, PBKDF2-HMAC-SHA256 local profiles, and keyword-based local search.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20App-insync--ai--copilot.vercel.app-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
 [![GitHub Repo](https://img.shields.io/badge/Source-Gunjannnn30%2Finsync--ai--copilot-818CF8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Gunjannnn30/insync-ai-copilot)
-[![Version](https://img.shields.io/badge/Release-v2.2.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
+[![Version](https://img.shields.io/badge/Release-v2.3.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
-[![Web Crypto API](https://img.shields.io/badge/Auth-SHA--256%20Salted-34D399?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API)
-[![Mermaid](https://img.shields.io/badge/Mermaid-Visual_Answers-A78BFA?style=flat-square&logo=mermaid&logoColor=white)](https://mermaid.js.org)
+[![Web Crypto PBKDF2](https://img.shields.io/badge/Profiles-PBKDF2--SHA256%20210k-34D399?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits)
+[![SSE Streaming](https://img.shields.io/badge/Proxy-Hardened%20SSE-A78BFA?style=flat-square)](api/chat.ts)
 
-**[🚀 Launch Live Product](https://insync-ai-copilot.vercel.app)** · **[✨ Instant Guest Demo](https://insync-ai-copilot.vercel.app/?demo=1#home)** · **[🎛️ Live Studio](https://insync-ai-copilot.vercel.app/?sample=1#studio)** · **[🪟 Overlay HUD](https://insync-ai-copilot.vercel.app/?sample=1&overlay=1#home)** · **[📚 Architecture](#-system-architecture--diagrams)** · **[📖 Glossary](#-terms--definitions-glossary)** · **[❓ FAQ](#-frequently-asked-questions-faq)** · **[👨‍💻 About & Skills](#-about-the-creator--skills)**
+**[Launch Live Product](https://insync-ai-copilot.vercel.app)** · **[Instant Guest Demo](https://insync-ai-copilot.vercel.app/?demo=1#home)** · **[Live Studio](https://insync-ai-copilot.vercel.app/?sample=1#studio)** · **[Overlay HUD](https://insync-ai-copilot.vercel.app/?sample=1&overlay=1#home)** · **[Architecture](#-system-architecture--diagrams)** · **[Security & Privacy](#-privacy-security--data-boundaries)** · **[Glossary](#-terms--definitions-glossary)** · **[FAQ](#-frequently-asked-questions-faq)** · **[About & Skills](#-about-the-creator--skills)**
 
 </div>
 
 ---
 
-## 📌 Table of Contents
+## Table of Contents
 
 1. [What Is InSync?](#-what-is-insync)
-2. [Live Product Walkthrough & Screenshot Gallery](#-live-product-walkthrough--screenshot-gallery)
-3. [Authentication & Multi-User Local Vaults](#-authentication--multi-user-local-vaults)
-4. [Complete Feature Breakdown (Every Detail)](#-complete-feature-breakdown-every-detail)
-5. [System Architecture & Diagrams](#-system-architecture--diagrams)
-6. [Under-the-Hood Mechanics](#-under-the-hood-mechanics)
-7. [Feature Comparison Matrix](#-feature-comparison-matrix)
-8. [Keyboard Shortcuts & Deep Links](#-keyboard-shortcuts--deep-links)
-9. [Supported AI Providers (BYOK & Local Offline)](#-supported-ai-providers-byok--local-offline)
-10. [Project Structure](#-project-structure)
-11. [Getting Started & Deployment](#-getting-started--deployment)
-12. [Optional Native Desktop Wrapper (Electron)](#-optional-native-desktop-wrapper-electron)
-13. [Terms & Definitions Glossary](#-terms--definitions-glossary)
-14. [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
-15. [Responsible Use & Roadmap](#-responsible-use--roadmap)
-16. [About the Creator & Skills](#-about-the-creator--skills)
+2. [What Works Immediately vs What Needs Permissions or Keys](#-what-works-immediately-vs-what-needs-permissions-or-keys)
+3. [Live Product Walkthrough & Screenshot Gallery](#-live-product-walkthrough--screenshot-gallery)
+4. [Privacy, Security & Data Boundaries](#-privacy-security--data-boundaries)
+5. [Hardened `/api/chat` Proxy & SSE Streaming](#-hardened-apichat-proxy--sse-streaming)
+6. [Complete Feature Breakdown](#-complete-feature-breakdown)
+7. [System Architecture & Diagrams](#-system-architecture--diagrams)
+8. [Under-the-Hood Mechanics](#-under-the-hood-mechanics)
+9. [Feature Comparison Matrix](#-feature-comparison-matrix)
+10. [Keyboard Shortcuts & Deep Links](#-keyboard-shortcuts--deep-links)
+11. [Supported AI Providers (BYOK & Local Ollama)](#-supported-ai-providers-byok--local-ollama)
+12. [Project Structure](#-project-structure)
+13. [Getting Started & Deployment](#-getting-started--deployment)
+14. [Optional Native Desktop Wrapper (Electron)](#-optional-native-desktop-wrapper-electron)
+15. [Terms & Definitions Glossary](#-terms--definitions-glossary)
+16. [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
+17. [Responsible Use & Roadmap](#-responsible-use--roadmap)
+18. [About the Creator & Skills](#-about-the-creator--skills)
 
 ---
 
-## ✨ What Is InSync?
+## What Is InSync?
 
-**InSync** is a full-featured, **zero-install, privacy-first real-time AI meeting copilot, technical interview assistant, and bot-free note taker**. Every workflow is modeled after the cleanest modern macOS desktop AI launchers:
+**InSync** is a zero-install, bot-free AI meeting copilot, technical interview workspace, and note taker designed around a calm macOS-style launcher UI:
 
-- **Top Spotlight Window Bar:** Calm single-row bar with back navigation, wide centered **`Search or ask anything…`** Spotlight pill (`Ctrl/Cmd + K`), theme switch, user account avatar, and Settings gear (`⚙`).
-- **Real Accounts + Instant Guest Mode:** Full **Sign In / Create Account** flow protected by **Web Crypto `SHA-256` salted password hashing**, plus 1-click **Guest Explorer** so anyone can test the full product in seconds.
-- **`My InSync` Home Launcher:** Ghost **`Detectable` / `Undetectable`** stealth toggle pill, luminous sky-blue **`Start InSync`** CTA pill, cobalt-beam spotlight hero banner, lavender **Calendar Sync** card with stacked event preview, and an ultra-clean chronological meeting feed grouped by **`Today`**, **`Yesterday`**, and **`Earlier`**.
-- **Complete Post-Call & Career Toolkit:** Dual-channel transcript, live **Mermaid Visual Answers**, floating **Overlay HUD** with **Document Picture-in-Picture** pop-out, searchable **Meetings Archive**, follow-up email composer, **Local RAG** search, **Role Insight** JD-vs-Resume coverage ring, 9 persona modes, custom overlay buttons, `/` slash skills, and a tabbed **Settings & About** modal.
+- **Top Spotlight Window Bar:** Single-row bar with back navigation, centered **`Search or ask anything…`** Spotlight pill (`Ctrl/Cmd + K`), Light/Dark theme switch, profile avatar, and Settings gear.
+- **Explicit Setup & Honest Preview Mode:** Visitors can explore immediately with seeded **`Sample`** meetings and the clearly labeled **`Preview Demo`** simulator (zero fake latency or fabricated `tok/s` metrics), then connect an AI key and/or grant browser audio permissions as separate, clear steps.
+- **`My InSync` Home Launcher:** Dismissible 3-column onboarding guide, ghost **`Detectable` / `Stealth (UI)`** indicator toggle, sky-blue **`Start InSync`** CTA pill, cobalt-beam hero card with direct **`Connect AI Key`** button, lavender **Calendar Sync** card (`.ics` import), and a chronological meeting feed grouped by **`Today`**, **`Yesterday`**, and **`Earlier`**.
+- **Live Studio, Floating HUD & Post-Call Tools:** Real **Mic STT** (Web Speech API), **Tab Audio level monitor** (`getDisplayMedia`), **Screen Snap** vision capture, inline **Mermaid v11 Visual Answers**, draggable **Overlay HUD** with Document PiP pop-out, searchable **Meetings Archive**, follow-up email composer, **Local Keyword Search (TF-Cosine)** with inline source citations, **Role Insight** JD-vs-Resume coverage ring, 9 persona modes, custom overlay buttons, and `/` slash skills.
 
 > **100% Original Work:** InSync is **not** a fork or direct copy of Natively, Cluely, or any other repository. Every file, SVG asset, CSS token, component, and doc was authored cleanly from scratch by **`Gunjannnn30`** under the permissive **MIT License**.
 
 ---
 
-## 📸 Live Product Walkthrough & Screenshot Gallery
+## What Works Immediately vs What Needs Permissions or Keys
 
-Every screenshot below was captured directly from the live production deployment at [`insync-ai-copilot.vercel.app`](https://insync-ai-copilot.vercel.app).
+| Tier | What It Includes | Requirement |
+| :--- | :--- | :--- |
+| **Works immediately** | Explore UI, seeded **`Sample`** meetings, **`Preview Demo`** transcript & answer simulator, Notes, Meeting Details, `.ics` Calendar import, Keyword Search, JD Coverage Ring, Custom Modes/Skills, Theme switch | None (zero login or key required via **Guest Explorer**) |
+| **Needs browser permission** | **Mic STT** (live microphone transcription via Web Speech API), **Tab Audio** (live audio level bars via `getDisplayMedia`), **Screen Snap** (single-frame capture for vision prompts) | Microphone or screen-share permission in Chrome/Edge (with explicit retry/fallback banners on denial) |
+| **Needs an AI key (or Ollama)** | Real live streamed LLM answers, real measured `TTFT` / `Response ms` telemetry, multimodal screenshot analysis | BYOK key for Gemini, Groq, OpenAI, Anthropic, or Custom HTTPS endpoint (via `/api/chat`), **or** local Ollama |
 
-### 1. Secure Login, Account Creation & Guest Mode
-> Clean split-panel authentication gate featuring **Sign In**, **Create Account**, and 1-click **Guest Explorer** demo access. Passwords are salted with 16 cryptographic random bytes and hashed client-side via `SHA-256` (`crypto.subtle.digest`)—never stored in plaintext or sent to a backend.
+> **Important Audio Scope Note:** Browser `SpeechRecognition` transcribes **microphone input only**. The **`Tab Audio`** button captures and visualizes live system/tab audio levels via `getDisplayMedia({ video: true, audio: true })`, but transcribing remote tab audio directly requires a streaming STT backend (e.g., Deepgram/Whisper server) or a native desktop wrapper.
+
+---
+
+## Live Product Walkthrough & Screenshot Gallery
+
+Screenshots captured from the live production deployment at [`insync-ai-copilot.vercel.app`](https://insync-ai-copilot.vercel.app).
+
+### 1. Local Profile Sign In, Sign Up & Guest Explorer
+> Split-panel entry gate with **Sign In**, **Create Account** (minimum 8-character password), and 1-click **Guest Explorer**. Clearly states that `PBKDF2-HMAC-SHA256` (210,000 iterations) separates local browser profiles — `localStorage` is **not** encrypted at rest and does not replace server-side authentication.
 
 ![InSync Login and Sign Up Screen](docs/screenshots/01-login-auth.png)
 
 ### 2. `My InSync` Home Launcher (Dark Mode)
-> Calm macOS-inspired launcher featuring the centered Spotlight search pill, Ghost **`Detectable / Undetectable`** stealth toggle, luminous **`Start InSync`** button, cobalt-beam copilot spotlight card, lavender **Calendar Sync** preview card, and clean **`Today` / `Yesterday` / `Earlier`** chronological meeting rows.
+> Dismissible onboarding strip explaining what works immediately vs what needs permissions/keys, cobalt hero with **`Start InSync`** and **`Connect AI Key`** actions, lavender Calendar Sync card, and seeded meetings clearly tagged **`Sample`**.
 
 ![InSync Home Launcher Dark Mode](docs/screenshots/02-home-launcher.png)
 
-### 3. Live Studio — Dual-Channel Audio + Auto Answer + Mermaid Visual Answers
-> Split real-time workspace pairing dual-channel audio frequency bars (`System Audio` & `Microphone`), granular latency trace (`TTFT`, `STT`, `RAG`, `tok/s`), **Auto Answer** trigger badge, inline **Mermaid architecture diagrams** with `Source / Copy`, live **Mic STT**, **Screen Snap**, and split **Notepad & Recipes**.
+### 3. Live Studio — Setup Strip, Mic STT, Tab Audio Monitor & Visual Answers
+> Clear 2-step **Setup** bar (`1. Connect an AI key` · `2. Start mic capture`), distinct **`Preview Demo`** vs **`Mic STT`** vs **`Tab Audio`** vs **`Snap`** controls, honest latency strip (real `TTFT` only when streamed; never fake demo stats), permission recovery banner, **`Simulated Preview`** badges on demo turns/answers, and inline **`Keyword sources:`** citation pills.
 
 ![InSync Live Studio with Mermaid Visual Answer](docs/screenshots/03-live-studio.png)
 
 ### 4. Floating Liquid-Glass Overlay HUD (`Ctrl/Cmd + B`)
-> Draggable translucent floating copilot widget hovering above any view with live opacity slider (`55%–100%`), quick action chips, **Screen Snap**, `/` slash skill autocomplete, stealth privacy border, and Chromium **Document Picture-in-Picture** pop-out support.
+> Draggable translucent floating widget with opacity slider (`55%–100%`), provider/key status pill, `Stealth (UI)` indicator, **`Simulated Preview`** vs real live `TTFT` / `Response ms` badge, quick action chips, `/` slash skill autocomplete, and Chromium **Document Picture-in-Picture** pop-out support.
 
 ![InSync Floating Overlay HUD](docs/screenshots/04-overlay-hud.png)
 
 ### 5. Meeting Details & Post-Call Intelligence
-> Click any row from `My InSync` to inspect Executive Summary, Key Decisions, interactive **Your / Their Action Items**, **Positive Signals** vs **Concerns / Gaps**, full dual-channel transcript, **Follow-Up Email** tone composer, and `MD` / `JSON` / `TXT` exports.
+> Executive Summary, Key Decisions, interactive **Your / Their Action Items**, **Positive Signals** vs **Concerns / Gaps**, transcript viewer, **Follow-Up Email** tone composer, and `MD` / `JSON` / `TXT` exports.
 
 ![InSync Meeting Details View](docs/screenshots/05-meetings-detail.png)
 
 ### 6. Tabbed Settings Overlay — `About & Skills`
-> Full macOS-style tabbed Settings modal consolidating `General`, `AI Providers`, `Overlay & Stealth`, `Profile & JD`, `Knowledge & RAG`, `Modes & Personas`, `Buttons & Skills`, `Account & Data`, and **`About & Skills`**.
+> Unified 9-section Settings dialog covering `General`, `AI Providers`, `Overlay & Stealth`, `Profile & JD`, **`Local Search`**, `Modes & Personas`, `Buttons & Skills`, `Account & Data`, and **`About & Skills`**.
 
 ![InSync Settings Modal and About Section](docs/screenshots/06-settings-about.png)
 
-### 7. AI Providers & CORS-Free Live Proxy (`Settings → AI Providers`)
-> Connect **Google Gemini (Free Tier · Vision)**, **Groq (Free Tier · Ultra-Fast)**, **OpenAI**, **Anthropic Claude**, **Ollama (100% Offline)**, or any **Custom OpenAI-Compatible** endpoint via the stateless `/api/chat` serverless proxy — complete with **Show/Hide key**, **model presets**, **Get Key** links, and a live **`Test Connection`** latency check.
+### 7. AI Providers & Hardened `/api/chat` Proxy (`Settings → AI Providers`)
+> Symmetrical `3 × 2` grid for **Google Gemini**, **Groq**, **OpenAI**, **Anthropic Claude**, **Ollama (Local)**, and **Custom Endpoint**, plus a full-width **Preview Demo Mode** bar. Plainly discloses how BYOK keys transit `/api/chat` and enforces HTTPS-only SSRF protection on custom endpoints.
 
 ![InSync AI Providers Settings](docs/screenshots/08-ai-providers.png)
 
 ### 8. Porcelain Light Mode
-> Crisp dual-theme design system crafted for bright rooms and daytime productivity with theme-aware toggle tracks, soft card shadows, and full contrast parity.
+> Dual-theme CSS token system with full contrast parity across controls, toggles, cards, and modals.
 
 ![InSync Home Launcher Light Mode](docs/screenshots/07-light-mode.png)
 
 ---
 
-## 🔐 Authentication & Multi-User Local Vaults
+## Privacy, Security & Data Boundaries
 
-Unlike toy prototypes without real user flow, InSync ships with a working local-first authentication and workspace isolation system (`src/lib/auth.ts` + `src/lib/storage.ts`):
+InSync states its actual security model plainly — no overclaiming:
 
-1. **Create Account:** Enter Full Name, Role/Title, Email, and Password (`>= 6` characters).
-2. **Cryptographic Salted Hashing:** A unique 16-byte random salt (`crypto.getRandomValues`) is paired with the password and hashed using **Web Crypto `SHA-256`** (`crypto.subtle.digest`). Only `{ account, salt, passwordHash }` is stored in `insync_accounts_v2`.
-3. **Isolated Per-User Vaults:** Each account reads and writes exclusively to its own storage namespace: **`insync_vault_<userId>`**. Multiple users can sign up on the same device without seeing each other's meetings, resume, uploaded reference docs, custom modes, or API keys.
-4. **Profile Editing & Sign Out:** Click your colored avatar badge in the top-right bar to edit your display name/role, export your entire account vault as JSON, reset your vault, or **Sign Out** cleanly.
-5. **Instant Guest Explorer:** Anyone visiting the app can click **Continue as Guest Explorer** to explore a preloaded workspace immediately with zero friction.
+| Data / Mechanism | Actual Storage & Flow | Security Boundary |
+| :--- | :--- | :--- |
+| **Local profile passwords** (`src/lib/auth.ts`) | 16-byte random salt + Web Crypto **`PBKDF2-HMAC-SHA256` (`210,000` iterations)** + constant-time digest compare; legacy SHA-256 hashes upgrade transparently on next sign-in | Useful for **separating workspaces on one browser**. Not equivalent to server-side authentication with MFA/sessions. |
+| **Meetings, notes, resume, settings** (`src/lib/storage.ts`) | Namespaced browser `localStorage` (`insync_vault_<userId>`) | Stored as **unencrypted JSON at rest** in the browser profile. Anyone with OS/browser-profile access or XSS on the origin could read it. |
+| **BYOK API keys** (`src/lib/ai.ts` → `api/chat.ts`) | Saved in browser `localStorage` (unencrypted) and sent in the HTTPS request body to the stateless `/api/chat` serverless function | Keys **do leave the browser** to reach `/api/chat` (which forwards them upstream without logging or persistence). For keys that never leave your machine, use **Ollama (Local)**. |
+| **Ollama (Local)** | Direct browser `fetch` to `http://localhost:11434` (NDJSON streaming) | Never transits `/api/chat` or any remote server. |
+| **Stealth / `Detectable` toggle** | In-app visual ring and status badge | On the web, this is a **UI indicator only**. OS window exclusion from screen capture requires the optional Electron wrapper (`setContentProtection(true)` — best-effort only). |
+| **HTTP headers** (`vercel.json`) | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` | Baseline clickjacking, MIME-sniffing, and referrer protection. |
 
 ---
 
-## 🧩 Complete Feature Breakdown (Every Detail)
+## Hardened `/api/chat` Proxy & SSE Streaming
+
+[`api/chat.ts`](api/chat.ts) is a stateless Vercel Serverless Function that fixes CORS, keeps keys out of server logs/storage, enforces input & SSRF safeguards, and streams tokens over Server-Sent Events (SSE):
+
+- **Request Size Limits:** `MAX_PROMPT_CHARS = 32,000`, `MAX_SYSTEM_CHARS = 16,000`, `MAX_IMAGE_CHARS = 4,800,000` (~3.5 MB base64 image). Oversized payloads return HTTP `413`.
+- **Image MIME Allowlist:** Validates base64 image data URLs against `png | jpeg | jpg | webp | gif` only.
+- **Custom Endpoint SSRF Protection:** Requires `https:`, rejects embedded credentials (`user:pass@`), and blocks `localhost`, `0.0.0.0`, `::1`, `*.local`, `*.internal`, `*.localhost`, and IPv4 private/loopback/link-local/metadata/CGNAT ranges (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, etc.).
+- **Rate Limiting:** Best-effort per-IP sliding window (`20 req / 60s`), returning HTTP `429` with `Retry-After`. *(In-memory `Map` per serverless instance — does not coordinate globally across cold starts/regions.)*
+- **Upstream Timeout & Sanitized Errors:** `AbortController` `25,000 ms` timeout (returns HTTP `504`). Upstream error bodies are truncated and never echo API keys.
+- **True SSE Streaming:** Supports upstream streaming for **Google Gemini** (`streamGenerateContent?alt=sse`), **Anthropic Claude**, **OpenAI**, **Groq**, and **Custom OpenAI-compatible** endpoints. Emits normalized events:
+  - `data: {"delta":"..."}` as tokens arrive
+  - `data: {"done":true,"provider":"...","model":"...","ttftMs":...,"totalMs":...,"estTokens":...,"streamed":true}` on completion
+- **Connection Testing:** Uses non-streaming mode (`stream: false`) and reports exact `round-trip Xms`.
+- **Headers:** Sets `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
+
+---
+
+## Complete Feature Breakdown
 
 | Module | What It Does | Implementation Details |
 | :--- | :--- | :--- |
-| **`AuthView`** | Sign In, Create Account & Guest flow | Form validation, password show/hide toggle, error banners, SHA-256 salted verification, isolated session persistence. |
-| **`HomeLauncher`** | Clean macOS-style `My InSync` hub | Date-bucketed feed (`Today`, `Yesterday`, `Earlier`), duration badges (`MM:SS`), Ghost stealth switch, luminous `Start InSync` CTA, Calendar card with stacked event preview. |
-| **`CalendarModal`** | Manage upcoming calls & import `.ics` | Native `<dialog>` modal allowing **real `.ics` calendar file import**, manual event creation (title, date label, time, platform, auto-mode), deletion, and sync toggle. |
-| **`LiveStudio`** | Active meeting & interview cockpit | Single-row desktop toolbar (`Run Demo`, `Mic STT`, `Snap`, `Auto On/Off`, `Save`), dual-channel Canvas waveforms (`AnalyserNode`, `fftSize=64`), 4 scenario simulators, live latency bar, split Notepad with 1-click recipes. |
-| **`OverlayHUD`** | Floating always-accessible copilot | Drag-to-move pointer handler, opacity slider (`55%–100%`), compact/expanded toggle, stealth ring, `/` skill autocomplete, Chromium **Document PiP** floating pop-out window. |
-| **`MeetingsArchive`** | Full meeting record viewer & exporter | Instant text search across titles/tags/transcripts, `Summary & Actions`, `Transcript`, `Follow-Up Email` tabs, checkable owner-split tasks, fit signals vs concerns, `MD` / `JSON` / `TXT` downloads. |
-| **`KnowledgeHub`** | Local RAG + Resume/JD Matcher + Files | 48-word sliding-window chunking with 12-word overlap, stop-word removal, cosine similarity w/ `0.45` prefix boost, SVG coverage ring (`% Match`), local `.md/.txt/.csv/.json` file upload. |
-| **`ModesStudio`** | Personas, Overlay Buttons & Slash Skills | 9 built-in personas (`General`, `Tech Interview`, `System Design`, `Behavioral`, `Sales`, `Recruiting`, `Standup`, `Lecture`, `Seminar Strict RAG`), custom mode builder, custom quick-action buttons, `/command` skill installer. |
-| **`SettingsModal`** | Unified macOS tabbed control center | 9 sidebar sections including `General`, `AI Providers` (BYOK/Ollama), `Overlay & Stealth`, `Profile & JD`, `Knowledge & RAG`, `Modes`, `Buttons & Skills`, `Account & Data`, and `About & Skills`. |
-| **`CommandPalette`** | Global Spotlight search (`Ctrl/Cmd+K`) | Accessible native `<dialog>` with backdrop light-dismiss & `Esc` key close, jumping to any meeting, mode, skill, setting, or theme action instantly. |
-| **`AboutSection`** | Creator identity & skills showcase | Highlights sole author `Gunjannnn30`, mission, 4 categorized technical skill matrices, build metadata, GitHub & Live App links. |
+| **`AuthView`** | Sign In, Create Account & Guest Explorer | Min 8-char password, show/hide toggle, `PBKDF2-HMAC-SHA256` (210k rounds) local profile separation, honest storage disclosure. |
+| **`HomeLauncher`** | `My InSync` hub & onboarding | Dismissible 3-column quick-start banner, `Sample` badges on seeded meetings, `Connect AI Key` CTA, mode filters, Ghost `Detectable`/`Stealth (UI)` toggle, Calendar card. |
+| **`CalendarModal`** | Upcoming calls & `.ics` import | Native `<dialog>` supporting real `.ics` file parsing, manual event creation, platform/mode mapping, and deletion. |
+| **`LiveStudio`** | Active session & preview cockpit | 2-step `Setup` strip, `Preview Demo` vs `Mic STT` vs `Tab Audio` vs `Snap`, real audio waveform bars, honest `TTFT` / `Response ms` strip, permission recovery banner, `Keyword sources:` citations, Notepad with word count. |
+| **`OverlayHUD`** | Floating glass copilot (`Ctrl/Cmd+B`) | Pointer-dragged panel, opacity slider (`55%–100%`), compact mode, provider/key button, `Stealth (UI)` badge, `Simulated Preview` vs live metric pill, `/` skills, Document PiP pop-out. |
+| **`MeetingsArchive`** | Past session viewer & exporter | Instant search, Summary/Decisions/Actions, Signals vs Concerns, Transcript view, Follow-Up Email draft composer, `MD` / `JSON` / `TXT` export. |
+| **`KnowledgeHub`** | Local Keyword Search & JD Matcher | Honest keyword-based search (48-word sliding window, TF-cosine similarity) across meetings, uploaded `.md/.txt/.csv/.json` files, and resume + animated SVG JD Match ring. |
+| **`ModesStudio`** | Personas, Quick Buttons & Slash Skills | 9 built-in modes, custom persona creator, toggleable/custom overlay quick-action buttons, custom `/command` slash skills. |
+| **`SettingsModal`** | Tabbed macOS control center | 9 sections: `General`, `AI Providers`, `Overlay & Stealth`, `Profile & JD`, `Local Search`, `Modes & Personas`, `Buttons & Skills`, `Account & Data`, and `About & Skills`. |
+| **`CommandPalette`** | Spotlight search (`Ctrl/Cmd+K`) | Accessible native `<dialog>` jumping to meetings, modes, slash skills, settings, overlay, or theme. |
+| **`AboutSection`** | Creator identity & skills matrix | Sole author `Gunjannnn30`, mission statement, 6 categorized skill matrices, v2.3 shipped highlights, live/repo links. |
 
 ---
 
-## 🏗️ System Architecture & Diagrams
+## System Architecture & Diagrams
 
-### 1. Full Product Architecture (Auth + Vault + Live Pipeline)
+### 1. Application & Proxy Architecture
 
 ```mermaid
 flowchart TB
-    subgraph AuthLayer["Local Authentication Layer (Web Crypto API)"]
-        LOGIN["AuthView (Sign In / Sign Up / Guest)"]
-        CRYPTO["SHA-256 + 16-Byte Random Salt"]
-        SESSION["Active Session (insync_active_session_v2)"]
+    subgraph Browser["Browser Client (React 19 + TypeScript + Vite 6)"]
+        AUTH["AuthView + PBKDF2-HMAC-SHA256<br/>(210k rounds · profile separation)"]
+        UI["UI Shell<br/>(Home · Live Studio · Archive · Overlay HUD · Settings)"]
+        MIC["Mic STT (Web Speech API)<br/>Microphone only"]
+        TAB["Tab Audio Monitor<br/>getDisplayMedia level bars"]
+        SNAP["Screen Snap<br/>getDisplayMedia single frame"]
+        SEARCH["Local Keyword Search<br/>48-word TF-cosine + citations"]
+        STORE[("localStorage (unencrypted JSON)<br/>insync_vault_&lt;userId&gt;")]
     end
 
-    subgraph AppShell["InSync v2.0 Application Shell (React 19 + Vite 6)"]
-        TOP["macOS Top Bar<br/>(Back · Spotlight Ctrl+K · Theme · Avatar · Settings)"]
-        HOME["My InSync Launcher<br/>(Stealth Toggle · Start CTA · Hero · Calendar · Feed)"]
-        STUDIO["Live Studio<br/>(Dual Audio · STT/Demo · Visual Answers · Notepad)"]
-        DETAIL["Meeting Details<br/>(Summary · Tasks · Signals · Email · Export)"]
-        HUD["Floating Overlay HUD<br/>(Drag · Opacity · /Skills · Document PiP)"]
-        SET["Tabbed Settings Modal<br/>(Providers · RAG · Modes · Account · About & Skills)"]
-        CAL["Calendar Modal (.ics Import + Events)"]
+    subgraph Edge["Stateless Vercel Serverless Layer"]
+        HEALTH["GET /api/health<br/>Reports configured server keys"]
+        PROXY["POST /api/chat (Hardened SSE Proxy)<br/>Rate Limit · Size Limits · SSRF Guard · 25s Timeout"]
     end
 
-    subgraph Core["Client-Side Engines (Zero Backend Required)"]
-        DECIDER["Auto Answer Decider<br/>isQuestionForUser()"]
-        RAG["Local RAG Engine<br/>Sliding Window + Cosine Similarity"]
-        ROUTER["BYOK AI Router + Fallback<br/>(Gemini / OpenAI / Groq / Ollama / Custom)"]
-        MMD["Mermaid v11 SVG Renderer<br/>(Lazy Loaded)"]
-        VAULT[("Per-User Isolated Vault<br/>insync_vault_<userId>")]
+    subgraph Providers["Upstream AI Providers"]
+        CLOUD["Gemini · Groq · OpenAI · Anthropic · Custom HTTPS"]
+        OLLAMA["Ollama Local (localhost:11434)<br/>Direct NDJSON stream (bypasses proxy)"]
     end
 
-    LOGIN --> CRYPTO --> SESSION --> AppShell
-    AppShell <--> VAULT
-    STUDIO --> DECIDER --> ROUTER
-    RAG <--> VAULT
-    RAG --> ROUTER
-    ROUTER --> MMD
-    ROUTER --> STUDIO & HUD
+    AUTH --> UI
+    UI <--> STORE
+    MIC --> UI
+    TAB --> UI
+    SNAP --> UI
+    SEARCH <--> STORE
+    SEARCH --> UI
+    UI --> HEALTH
+    UI -- "HTTPS + BYOK key (or server key)" --> PROXY --> CLOUD
+    UI -- "Local only" --> OLLAMA
 ```
 
-### 2. Real-Time Question → Auto Answer → Visual Answer Flow
+### 2. Live SSE Streaming & Honest Metrics Flow
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Audio as System Audio / Mic STT
-    participant Gate as Auto Answer Decider
-    participant RAG as Local RAG Engine
-    participant AI as AI Provider Router
-    participant UI as Live Studio / Overlay HUD
-    participant MMD as Mermaid SVG Engine
+    participant User as User / Mic STT
+    participant App as LiveStudio / ai.ts
+    participant Search as Local Keyword Search
+    participant Proxy as /api/chat (SSE)
+    participant LLM as Upstream AI Provider
 
-    Audio->>Gate: New transcript turn arrives
-    Gate->>Gate: Filter filler words & length (< 5 words)
-    alt Casual remark / acknowledgement
-        Gate-->>UI: Remain quiet (zero interruption)
-    else Genuine question or task prompt
-        Gate->>RAG: Query recent context + uploaded files + resume
-        RAG-->>AI: Return Top-3 ranked chunks + source badge
-        AI->>AI: Measure routingMs & start TTFT clock
-        AI-->>UI: Stream answer chunks token-by-token
-        opt Answer contains ```mermaid block
-            UI->>MMD: Dynamic import Mermaid v11 & render SVG
-            MMD-->>UI: Crisp themed architecture diagram
-        end
-        UI-->>UI: Attach TTFT / STT / RAG / tok/s latency trace
+    User->>App: Ask question (or Auto Answer gate)
+    App->>Search: Retrieve top TF-cosine chunks
+    Search-->>App: Ranked context + citation pills (routingMs)
+    alt Preview Demo (no live key)
+        App-->>User: Simulated answer labeled "Preview Data" (no fake TTFT/tok/s)
+    else Live Provider via /api/chat
+        App->>Proxy: POST { provider, apiKey, model, prompt, stream: true }
+        Proxy->>Proxy: Rate limit, size checks, SSRF validation
+        Proxy->>LLM: Upstream streaming request (25s AbortController)
+        LLM-->>Proxy: First token chunk
+        Proxy-->>App: SSE delta (records real ttftMs)
+        Proxy-->>App: SSE done { ttftMs, totalMs, estTokens, streamed: true }
+        App-->>User: Render answer + citations + measured TTFT / tok/s
     end
 ```
 
-### 3. Per-User Vault & Local RAG Indexing Flow
-
-```mermaid
-flowchart LR
-    U1["User A Vault<br/>insync_vault_usr-a"] --> IDX["In-Memory RAG Pipeline"]
-    U2["User B Vault<br/>insync_vault_usr-b"] -. "Strictly Isolated" .-> U1
-    subgraph Pipeline["RAG & Role Insight Engine"]
-        CHK["48-Word Chunking<br/>(12-Word Overlap)"]
-        TOK["Tokenizer +<br/>Stop-Word Filter"]
-        COS["Cosine Similarity<br/>+ 0.45 Prefix Boost"]
-        JD["JD Requirement<br/>Coverage Matcher"]
-    end
-    IDX --> CHK --> TOK --> COS --> OUT["Ranked Matches + Live Prompt Context"]
-    IDX --> JD --> RING["Animated SVG Match % Ring"]
-```
-
-### 4. Deployment & Optional Desktop Topology
+### 3. Deployment Topology
 
 ```mermaid
 flowchart LR
     SRC["Source Code (Gunjannnn30)"] --> GH["GitHub (Non-Fork MIT Repo)"]
     SRC --> BUILD["tsc -b && vite build → dist/"]
-    BUILD --> VERCEL["Vercel Edge CDN<br/>insync-ai-copilot.vercel.app"]
+    BUILD --> VERCEL["Vercel Hosting<br/>insync-ai-copilot.vercel.app"]
+    VERCEL --> API["/api/health & /api/chat"]
+    VERCEL --> SPA["Static SPA + Security Headers"]
     BUILD --> ELEC["Optional Electron Wrapper<br/>setContentProtection(true)"]
-    VERCEL --> WEB["Browser / Mobile / Document PiP"]
-    ELEC --> OS["macOS / Windows Native Window"]
 ```
 
 ---
 
-## 🔬 Under-the-Hood Mechanics
+## Under-the-Hood Mechanics
 
-- **Sliding-Window RAG Formula (`src/lib/rag.ts`):** Splits text into 48-word chunks stepping 36 words at a time (`12`-word overlap to protect cross-boundary sentences). Scores similarity using term-frequency cosine distance:
+- **Local Keyword Search (`src/lib/rag.ts`):** Chunks text into 48-word sliding windows stepping 36 words (`12`-word overlap), removes stop words, and scores term-frequency cosine overlap (plus a `0.45` prefix boost):
 
 $$\text{similarity}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\| \cdot \|\vec{d}\|}$$
 
-  Explicit reference docs carry a `1.08×` weight, resume chunks `1.05×`, and archived meeting chunks `1.00×`.
-- **Salted Local Auth (`src/lib/auth.ts`):** Uses `crypto.getRandomValues(new Uint8Array(16))` to generate a unique per-user hex salt, computes `SHA-256("${salt}:${password}:insync-v2")`, and compares digests on sign-in.
-- **Auto Answer Gate (`src/lib/ai.ts`):** Suppresses noise (`< 5` words or bare acknowledgements like `"yeah"`, `"okay"`, `"makes sense"` without `?`) and triggers automatically only on genuine questions or architectural/coding directives.
-- **Security Headers (`vercel.json`):** Serves `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin` on every response.
-- **Bundle Discipline:** Mermaid v11 is dynamically imported inside `MermaidBlock.tsx`, keeping the core app JS chunk compact (~111 kB gzipped).
+  This is fast and deterministic for exact terminology (e.g., `Redis`, `idempotency`, `circuit breaker`), and answers display matched **`Keyword sources:`** citation pills. It is **not** neural/embedding-based semantic search — embeddings are on the roadmap.
+- **PBKDF2 Local Profiles (`src/lib/auth.ts`):** Generates a 16-byte random salt (`crypto.getRandomValues`), derives 256 bits using **`PBKDF2-HMAC-SHA256` with `210,000` iterations**, and compares hashes in constant time. Legacy SHA-256 credentials verify and transparently re-hash on sign-in.
+- **Honest Telemetry (`src/lib/ai.ts` & `src/App.tsx`):**
+  - **Simulated preview answers** carry `isSimulated: true`, zero fabricated `ttftMs` / `sttMs` / `tokensPerSec`, and are excluded from live `usageStats` totals.
+  - **Streamed live answers** record true client-side/proxy-measured `TTFT` (first SSE delta arrival) and total elapsed `ms`.
+  - **Non-streamed live answers** (or connection tests) label the metric **`Response Xms`** / **`round-trip Xms`** instead of `TTFT`.
+- **Bundle Discipline:** Mermaid v11 is dynamically imported inside `MermaidBlock.tsx` so the initial shell stays fast.
 
 ---
 
-## ⚖️ Feature Comparison Matrix
+## Feature Comparison Matrix
 
-| Capability | **InSync v2.0** | Natively | Cluely | Final Round AI | LockedIn AI | Interview Coder |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Live Zero-Install Web App** | ✅ Yes | ❌ Desktop only | ❌ Desktop/iOS | ⚠️ Prep only | ⚠️ Paid web | ❌ Desktop only |
-| **Price / License** | ✅ Free (MIT) | Personal-use source | ❌ $24.99–$79.99/mo | ❌ $25–$150/mo | ❌ $49.99–$69.99/mo | ❌ $299/mo |
-| **Real Local Auth & Multi-User Vaults** | ✅ SHA-256 Salted | ⚠️ Single local DB | ❌ Cloud account | ❌ Cloud account | ❌ Cloud account | ❌ Cloud account |
-| **Zero-Key Instant Demo** | ✅ Guest + Simulator | ⚠️ 30m trial | ⚠️ Limited | ❌ No live trial | ⚠️ Limited | ❌ Paid only |
-| **Bot-Free Recording** | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
-| **BYOK + Offline Ollama** | ✅ 6 Providers | ✅ 10+ Providers | ❌ Locked | ❌ Locked | ❌ Locked | ❌ Locked |
-| **Visual Answers (Mermaid SVG)** | ✅ Live Inline | ✅ Yes | ❌ No | ❌ No | ❌ No | ❌ No |
-| **Client-Side Local RAG** | ✅ Sliding Window | ✅ sqlite-vec | ❌ No | ❌ No | ❌ No | ❌ No |
-| **Calendar `.ics` Import & Sync** | ✅ Built-in Modal | ✅ Yes | ❌ No | ❌ No | ❌ No | ❌ No |
-| **JD Coverage Ring** | ✅ Free | ✅ Pro | ❌ No | ⚠️ Limited | ⚠️ Limited | ❌ No |
-| **Custom Modes, Buttons & Skills** | ✅ All Free | ⚠️ Partial Pro | ⚠️ Limited | ❌ Limited | ❌ Limited | ❌ No |
-| **Dark & Light Themes** | ✅ Dual Polished | ✅ Yes | ⚠️ Dark | ⚠️ Dark | ⚠️ Dark | ⚠️ Dark |
+| Capability | **InSync v2.3** | Natively | Cluely | Final Round AI |
+| :--- | :---: | :---: | :---: | :---: |
+| **Zero-Install Live Web App** | Yes | Desktop only | Desktop/iOS | Prep only |
+| **License / Cost** | Free (MIT) | Personal-use source | Paid subscription | Paid subscription |
+| **Honest Preview vs Live Separation** | Explicit badges + 2-step setup | Trial timer | Limited | Limited |
+| **True SSE Token Streaming** | Yes (`/api/chat`) + Ollama NDJSON | Yes | Yes | Partial |
+| **Hardened SSRF-Safe Proxy** | Yes (HTTPS-only, limits, rate limit) | Local desktop calls | Proprietary cloud | Proprietary cloud |
+| **Local Audio Scope** | Mic STT + Tab Audio level monitor | Dual OS audio + STT | Dual OS audio + STT | Mic prep |
+| **BYOK + Offline Ollama** | 6 Providers + Ollama | 10+ Providers | Locked | Locked |
+| **Visual Answers (Mermaid SVG)** | Live inline | Yes | No | No |
+| **Local Search** | Keyword TF-Cosine + citations | sqlite-vec | No | No |
+| **Calendar `.ics` Import** | Built-in modal | Yes | No | No |
+| **Local Profile Auth** | PBKDF2-SHA256 (210k) | Local DB | Cloud account | Cloud account |
 
 ---
 
-## ⌨️ Keyboard Shortcuts & Deep Links
+## Keyboard Shortcuts & Deep Links
 
 ### Shortcuts
 
@@ -279,30 +295,31 @@ $$\text{similarity}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\|
 
 ### Bookmarkable Deep Links
 
-- `https://insync-ai-copilot.vercel.app/` — Login / Sign Up / Guest Explorer Gate
+- `https://insync-ai-copilot.vercel.app/` — Local profile Sign In / Sign Up / Guest Explorer
 - `https://insync-ai-copilot.vercel.app/?demo=1#home` — Direct into `My InSync` Home Launcher
-- `https://insync-ai-copilot.vercel.app/?sample=1#studio` — Live Studio preloaded with a System Design call + Mermaid diagram
+- `https://insync-ai-copilot.vercel.app/?sample=1#studio` — Live Studio preloaded with `Sample` transcript + simulated preview diagram
 - `https://insync-ai-copilot.vercel.app/?sample=1&overlay=1#home` — Home Launcher with Floating Overlay HUD open
+- `https://insync-ai-copilot.vercel.app/?demo=1&settings=providers#home` — Opens directly to **Settings → AI Providers**
 - `https://insync-ai-copilot.vercel.app/?demo=1&settings=about#home` — Opens directly to **Settings → About & Skills**
 - `https://insync-ai-copilot.vercel.app/?demo=1&theme=light#home` — Porcelain Light Mode preview
 
 ---
 
-## 🔌 Supported AI Providers (BYOK & Local Offline)
+## Supported AI Providers (BYOK & Local Ollama)
 
-| Provider | Default Model | Notes |
-| :--- | :--- | :--- |
-| **Instant Preview Engine** | `insync-preview-local` | Zero-key streaming simulator with realistic coding, architecture, STAR, sales & Mermaid answers. |
-| **Google Gemini** | `gemini-2.5-flash` | Routed via `/api/chat` (Vision PNG supported; free tier at Google AI Studio). |
-| **Groq** | `llama-3.3-70b-versatile` | Ultra-fast LPU inference via `/api/chat` (free tier at Groq Console). |
-| **OpenAI** | `gpt-4o-mini` | Routed via `/api/chat` (Vision PNG supported). |
-| **Anthropic Claude** | `claude-3-5-sonnet-latest` | **CORS-free** Claude 3.5 / 3.7 routed via `/api/chat` (Vision supported). |
-| **Ollama (Local)** | `llama3.2` | 100% offline local inference at `http://localhost:11434/api/chat`. |
-| **Custom OpenAI-Compatible** | User-defined | OpenRouter, DeepSeek, LM Studio, vLLM, or LiteLLM proxy endpoints. |
+| Provider | Default Model | Transport & Streaming | Notes |
+| :--- | :--- | :--- | :--- |
+| **Preview Demo Mode** | `preview-demo` | Local simulator | Zero-key UI walkthrough; always marked `Preview Data` / `Simulated Preview` |
+| **Google Gemini** | `gemini-2.5-flash` | `/api/chat` SSE (`streamGenerateContent?alt=sse`) | Vision PNG supported; free tier at Google AI Studio |
+| **Groq** | `llama-3.3-70b-versatile` | `/api/chat` SSE | Fast LPU inference; free tier at Groq Console |
+| **OpenAI** | `gpt-4o-mini` | `/api/chat` SSE | Vision PNG supported |
+| **Anthropic Claude** | `claude-3-5-sonnet-latest` | `/api/chat` SSE | CORS-free Claude routed via `/api/chat`; Vision supported |
+| **Ollama (Local)** | `llama3.2` | Direct localhost NDJSON stream | Strictly local — never transits `/api/chat` |
+| **Custom Endpoint** | User-defined | `/api/chat` SSE | OpenAI-compatible, **HTTPS-only**, SSRF-protected |
 
-### Optional: Attach a Server-Side Key for Zero-Config Live AI
+### Optional: Configure Server-Side Keys in Vercel
 
-Want every visitor to get real live AI answers **without** pasting their own API key? Add any one of these environment variables in Vercel and redeploy — `/api/health` detects it automatically:
+To give visitors live answers without requiring them to paste their own key, set one or more env vars in Vercel and redeploy (`/api/health` detects them automatically without exposing values):
 
 ```bash
 vercel env add GEMINI_API_KEY production   # or GROQ_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
@@ -311,39 +328,22 @@ vercel --prod
 
 ---
 
-## 🎨 UI/UX Design System (v2.2.0 Craft)
-
-InSync is engineered for **zero visual fatigue during high-stakes live calls**:
-
-| Token / Principle | Dark Mode (Obsidian) | Light Mode (Porcelain) | Purpose |
-| :--- | :--- | :--- | :--- |
-| **Canvas** | `#060709` | `#F8F9FC` | High-contrast OLED backdrop for meeting feed |
-| **Header Deck** | `#121316` | `#FFFFFF` | Calm elevated launcher top bar & Spotlight zone |
-| **Primary CTA** | `#4CC3FF → #1A6DE0` | `#38BDF8 → #2563EB` | Luminous `Start InSync` pill with subtle outer glow |
-| **Hero Spotlight** | Cobalt-Beam Gradient | Cobalt-Beam Gradient | Diagonal atmospheric light sheen with warm gold `#F3D17A` ink |
-| **Calendar Card** | Deep Lavender Glass | Deep Lavender Glass | Stacked frosted event preview with avatars |
-| **Typography** | `Inter` + `JetBrains Mono` | `Inter` + `JetBrains Mono` | Tight headings, crisp readable body, tabular numbers for timers & latency |
-| **Motion** | Compositor-only `transform`/`opacity` | Same + `@media (prefers-reduced-motion)` | Smooth 180–240ms cubic-bezier easing without layout jank |
-
-**Notable v2.2.0 UX Refinements:**
-- **Symmetrical AI Providers Grid:** Clean `3 × 2` live provider grid + full-width compact **Preview Demo Mode** bar with green **Key Saved / Server Ready** indicator dots.
-- **Interactive Home Feed:** Mode filter pills (`All`, `System Design`, `Coding`, `Sales`), live vault subtitle, and smooth hover **`Open notes →`** affordances.
-- **Live Studio Productivity:** One-click **`Copy`** button on every assistant answer, clickable starter prompt chips in the empty state, clickable **`Connect AI Key`** / **`<Provider> Live`** badge, and live **word/character counter** inside the Notepad.
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
 insync/
-├── docs/screenshots/              # Live v2.0 production screenshots
+├── api/
+│   ├── chat.ts                    # Hardened stateless SSE streaming proxy (SSRF, limits, rate limit, timeout)
+│   └── health.ts                  # Reports server-side provider availability (no secrets exposed)
+├── docs/screenshots/              # Live production screenshots
 │   ├── 01-login-auth.png
 │   ├── 02-home-launcher.png
 │   ├── 03-live-studio.png
 │   ├── 04-overlay-hud.png
 │   ├── 05-meetings-detail.png
 │   ├── 06-settings-about.png
-│   └── 07-light-mode.png
+│   ├── 07-light-mode.png
+│   └── 08-ai-providers.png
 ├── electron/
 │   ├── main.cjs                   # Optional OS shell with setContentProtection(true)
 │   └── README.md
@@ -351,40 +351,40 @@ insync/
 ├── src/
 │   ├── components/
 │   │   ├── views/
-│   │   │   ├── KnowledgeHub.tsx   # Local RAG search, JD Match ring, file uploader
-│   │   │   ├── LiveStudio.tsx     # Dual audio, STT/Demo, Copilot, Notepad
+│   │   │   ├── KnowledgeHub.tsx   # Local Keyword Search (TF-Cosine), JD Match ring, file upload
+│   │   │   ├── LiveStudio.tsx     # Setup strip, Mic STT, Tab Audio monitor, Preview Demo, Notepad
 │   │   │   ├── MeetingsArchive.tsx# Detailed notes, tasks, signals, email, exports
 │   │   │   └── ModesStudio.tsx    # 9 personas, custom buttons, slash skills
-│   │   ├── AboutSection.tsx       # Creator profile, mission & technical skills matrix
-│   │   ├── AudioVisualizer.tsx    # Real Web Audio API frequency waveform canvas
-│   │   ├── AuthView.tsx           # Sign In / Create Account / Guest Explorer screen
+│   │   ├── AboutSection.tsx       # Creator profile, mission & v2.3 skills matrix
+│   │   ├── AudioVisualizer.tsx    # Real Mic / Tab Audio / explicit simulated waveform canvas
+│   │   ├── AuthView.tsx           # Local profile Sign In / Sign Up / Guest Explorer
 │   │   ├── BrandLogo.tsx          # Reusable SVG brand emblem
 │   │   ├── CalendarModal.tsx      # .ics importer & upcoming event manager
 │   │   ├── CommandPalette.tsx     # Native <dialog> Spotlight search (Ctrl/Cmd+K)
-│   │   ├── HomeLauncher.tsx       # Natively-matched My InSync home launcher
+│   │   ├── HomeLauncher.tsx       # Onboarding strip, Sample pills, hero & meeting feed
 │   │   ├── MermaidBlock.tsx       # Lazy-loaded Mermaid v11 live SVG renderer
 │   │   ├── OverlayHUD.tsx         # Draggable glass HUD + Document PiP pop-out
 │   │   ├── RichContent.tsx        # Safe Markdown, code fences & Mermaid embedder
 │   │   └── SettingsModal.tsx      # Tabbed Settings overlay (9 sections)
-│   ├── data/seed.ts               # Modes, actions, skills, meetings, scenarios
+│   ├── data/seed.ts               # Modes, actions, skills, Sample meetings (isSample: true), scenarios
 │   ├── lib/
-│   │   ├── ai.ts                  # Multi-provider router + Auto Answer decider
-│   │   ├── auth.ts                # SHA-256 salted local auth & session manager
+│   │   ├── ai.ts                  # SSE streaming client, Ollama NDJSON, honest latency tracking
+│   │   ├── auth.ts                # PBKDF2-HMAC-SHA256 (210k) local profile separation + legacy upgrade
 │   │   ├── export.ts              # MD/JSON/TXT exporters & email draft builder
-│   │   ├── rag.ts                 # Sliding-window chunker + cosine similarity + JD matcher
-│   │   └── storage.ts             # Per-user isolated localStorage vault
-│   ├── types/index.ts             # Strict TypeScript domain interfaces
-│   ├── App.tsx                    # Top window bar, routing, modals & state hub
-│   ├── index.css                  # Dark/Light tokens, cobalt/lavender hero gradients
+│   │   ├── rag.ts                 # Sliding-window chunker + TF-cosine keyword search + JD matcher
+│   │   └── storage.ts             # Per-profile localStorage JSON storage (unencrypted)
+│   ├── types/index.ts             # Strict TypeScript interfaces
+│   ├── App.tsx                    # Top bar, routing, honest usageStats & modals
+│   ├── index.css                  # Dark/Light tokens & glass/hero styles
 │   └── main.tsx                   # React 19 entry point
-├── vercel.json
+├── vercel.json                    # /api exclusion + security headers
 ├── vite.config.ts
 └── LICENSE                        # MIT (Sole Author: Gunjannnn30)
 ```
 
 ---
 
-## 🚀 Getting Started & Deployment
+## Getting Started & Deployment
 
 ```bash
 # Clone & install
@@ -406,7 +406,7 @@ npx vercel --prod
 
 ---
 
-## 🖥️ Optional Native Desktop Wrapper (Electron)
+## Optional Native Desktop Wrapper (Electron)
 
 ```bash
 npm run build
@@ -420,169 +420,140 @@ npx electron electron/main.cjs
 
 ---
 
-## 📖 Terms & Definitions Glossary
+## Terms & Definitions Glossary
 
 | Term | Plain-English Definition |
 | :--- | :--- |
-| **Auto Answer** | Hands-free mode that hears incoming questions, ignores filler remarks, and streams answers automatically. |
-| **Auto Answer Decider** | Local heuristic gate (`isQuestionForUser`) separating real questions from casual acknowledgements. |
-| **Bot-Free Recording** | Capturing audio locally from your own device instead of inviting a visible recording bot into Zoom, Meet, or Teams. |
-| **BYOK (Bring Your Own Key)** | Using your own provider API key (Gemini, OpenAI, Groq, etc.) directly with zero middleman subscription fees. |
-| **Cosine Similarity** | Vector similarity score (`0` to `1`) measuring angular overlap between tokenized query and document chunks. |
+| **Auto Answer** | Hands-free mode that listens to transcript turns from Mic STT (or Preview Demo), ignores filler remarks, and triggers answers automatically. |
+| **Bot-Free Recording** | Capturing audio locally on your device instead of inviting a visible recording bot into Zoom, Meet, or Teams. |
+| **BYOK (Bring Your Own Key)** | Using your own provider API key. In InSync, keys are stored in browser `localStorage` and forwarded over HTTPS to `/api/chat` (only Ollama stays strictly local). |
 | **Document PiP** | Chromium `documentPictureInPicture` API that floats a mini always-on-top window above other browser tabs. |
-| **Dual-Channel Audio** | Separating incoming remote sound (**System Audio**) from local speech (**Microphone**) for cleaner speaker tracking. |
-| **Fallback Routing** | Seamlessly switching to the local preview engine if a BYOK API request fails due to CORS, timeout, or quota errors. |
-| **`.ics` (iCalendar)** | Universal calendar export format supported by Google Calendar, Apple Calendar, and Outlook — imported directly inside Calendar Sync. |
-| **Isolated Per-User Vault** | Namespaced browser storage (`insync_vault_<userId>`) ensuring different accounts never mix meetings, resumes, or keys. |
-| **JD Match (Role Insight)** | Automatic extraction of job-description requirements scored against your resume with concrete evidence lines. |
-| **Latency Trace** | Per-answer performance metrics (`STT`, `RAG routing`, `TTFT`, `total ms`, `tokens/sec`). |
-| **Local-First Architecture** | Storing and processing data primarily on the user’s device instead of on a centralized vendor server. |
-| **Local RAG** | *Retrieval-Augmented Generation* run client-side to inject matching snippets from past calls, files, and resumes into prompts. |
-| **Mermaid** | Declarative text-to-diagram language rendered live as crisp themed SVG flowcharts, sequence diagrams, and ER diagrams. |
-| **Ollama** | Open-source local LLM runtime enabling 100% offline inference with zero API cost. |
-| **Overlay HUD** | Compact draggable glass panel hovering over your workspace for glanceable live answers and quick actions. |
-| **Persona Mode** | Preset profile defining system prompt, note summary template, email tone, and optional strict-RAG grounding. |
-| **Process Disguise** | Optional desktop-mode label (`Terminal`, `Activity Monitor`, `System Settings`) for native window identification. |
-| **Rolling Context** | The sliding window of the latest transcript turns fed continuously into each AI prompt. |
-| **Salted SHA-256 Hash** | One-way cryptographic digest combined with a random 16-byte salt so passwords are never stored in plaintext. |
-| **Screen Snap** | Single-frame screen capture (`getDisplayMedia`) stored locally in memory to attach coding problems or slides. |
+| **Keyword Local Search (TF-Cosine)** | Token-overlap search over 48-word sliding windows using cosine distance. Fast for exact terms; not neural embedding/semantic search. |
+| **`.ics` (iCalendar)** | Universal calendar export format supported by Google Calendar, Apple Calendar, and Outlook. |
+| **JD Match (Role Insight)** | Requirement-by-requirement comparison between a pasted job description and resume text. |
+| **Local Profile** | Namespaced browser workspace (`insync_vault_<userId>`) separated via `PBKDF2-HMAC-SHA256` passwords — convenient on a shared browser, **not** encrypted rest storage. |
+| **Mermaid** | Text-to-diagram syntax rendered live as inline SVG flowcharts and sequence diagrams. |
+| **Ollama** | Open-source local LLM runtime enabling offline inference at `localhost:11434`. |
+| **Overlay HUD** | Compact draggable glass panel hovering inside the app (with optional Document PiP pop-out). |
+| **PBKDF2-HMAC-SHA256** | Password-based key derivation function run for `210,000` iterations with a 16-byte random salt to slow brute-force guessing compared to plain SHA-256. |
+| **Preview Demo / Simulated Data** | Built-in sample meetings, transcript turns, and answers shown when no AI key or mic capture is active — always clearly labeled and excluded from live metrics. |
+| **Response Time** | Total elapsed milliseconds for a non-streamed provider call (distinct from `TTFT`). |
+| **Screen Snap** | Single-frame screen capture (`getDisplayMedia`) held in memory to attach slides or code problems to a prompt. |
 | **Slash Skill** | Reusable inline micro-prompt triggered via `/command` (e.g., `/humanize`, `/bigo`, `/star`, `/diagram`, `/tldr`). |
-| **Sliding-Window Chunking** | Overlapping text segmentation (48 words, 12-word overlap) that preserves meaning across chunk boundaries. |
-| **STAR Method** | Behavioral interview structure: **S**ituation, **T**ask, **A**ction, **R**esult. |
-| **STT (Speech-to-Text)** | Real-time conversion of spoken audio into text transcripts via Web Speech API. |
-| **Token Bucket** | Burst-tolerant rate-limiting algorithm that refills capacity smoothly to prevent `429` API throttling. |
-| **TTFT** | *Time To First Token* — elapsed milliseconds from sending a question until the first word renders. |
-| **Visual Answer** | AI answer paired with a live-rendered architecture diagram or flowchart rather than plain text alone. |
-| **Zero-Retention** | Privacy model where no central server stores your raw audio, screenshots, transcripts, or API keys. |
+| **SSE (Server-Sent Events)** | One-way HTTP streaming protocol used by `/api/chat` to deliver tokens incrementally as providers generate them. |
+| **SSRF Protection** | Server-side URL validation preventing `/api/chat` from requesting `localhost`, private RFC1918 networks, link-local metadata endpoints (`169.254.169.254`), or non-HTTPS custom URLs. |
+| **STT (Speech-to-Text)** | Converting spoken microphone audio into text via the browser Web Speech API (`SpeechRecognition`). |
+| **Tab Audio Monitor** | Capturing browser tab/system audio via `getDisplayMedia` to drive live frequency bars in `AudioVisualizer` (does **not** transcribe tab audio in browser-only mode). |
+| **TTFT** | *Time To First Token* — elapsed milliseconds until the first real streamed token delta arrives. Only reported when `streamed === true`. |
 
 ---
 
-## ❓ Frequently Asked Questions (FAQ)
+## Frequently Asked Questions (FAQ)
 
 <details>
-<summary><b>1. How does Login work if there is no backend server?</b></summary>
+<summary><b>1. Are my BYOK API keys kept strictly inside the browser?</b></summary>
 <br/>
-InSync uses the browser’s native <b>Web Crypto API</b> (<code>crypto.subtle.digest('SHA-256')</code>) with a unique 16-byte random salt per user. Accounts are verified locally and mapped to an isolated vault namespace (<code>insync_vault_&lt;userId&gt;</code>), keeping everything private on your device with zero cloud account tracking.
+No — let's be completely transparent. Keys are stored in browser <code>localStorage</code> (unencrypted JSON) and sent over HTTPS in the request body to the stateless <code>/api/chat</code> Vercel function so providers like Anthropic and Gemini work CORS-free with SSE streaming. The proxy does not log or persist keys. If you need keys/prompts to stay strictly on your machine, use <b>Ollama (Local)</b>.
 </details>
 
 <details>
-<summary><b>2. Can I try the app without creating an account?</b></summary>
+<summary><b>2. Is local account login real security?</b></summary>
 <br/>
-Yes! Click <b>Continue as Guest Explorer (Demo Workspace)</b> on the login screen—or visit <a href="https://insync-ai-copilot.vercel.app/?demo=1#home"><code>?demo=1#home</code></a> directly.
+It uses <b>Web Crypto <code>PBKDF2-HMAC-SHA256</code> (210,000 iterations)</b> with a 16-byte random salt to separate workspaces on one browser. However, meeting data and keys live in unencrypted browser <code>localStorage</code>, so treat it as convenient profile separation — not strong multi-user auth or encrypted storage at rest.
 </details>
 
 <details>
-<summary><b>3. Can multiple people use InSync on the same computer?</b></summary>
+<summary><b>3. Does InSync transcribe remote Zoom/Meet speakers directly in the browser?</b></summary>
 <br/>
-Yes. Each registered email gets its own isolated vault for meetings, resume, reference documents, custom modes, skills, and API keys. Sign out from the top-right Avatar → <b>Account &amp; Data</b> to switch users.
+Not yet. <b>Mic STT</b> transcribes your <b>microphone</b> via the browser Web Speech API. The <b>Tab Audio</b> button captures tab/system audio via <code>getDisplayMedia</code> to drive live level bars, so you can verify audio signal immediately — transcribing remote tab audio requires a streaming STT backend (e.g., Whisper/Deepgram) or a native desktop wrapper.
 </details>
 
 <details>
-<summary><b>4. How do I import my real calendar events?</b></summary>
+<summary><b>4. Why do demo answers say “Preview Data” / “Simulated Preview” with no ms or tok/s?</b></summary>
 <br/>
-Click <b>Connect calendar</b> inside the lavender banner on <code>My InSync</code>. You can export an <code>.ics</code> file from Google Calendar, Outlook, or Apple Calendar and import it directly—or add upcoming calls manually with their meeting platform and preferred Copilot mode.
+To keep preview and live behavior unmistakable. Only real AI provider calls record latency metrics — <code>TTFT Xms</code> when streamed over SSE/NDJSON, or <code>Response Xms</code> when non-streamed. Simulated turns and answers are excluded from live usage stats.
 </details>
 
 <details>
-<summary><b>5. Is this project a fork of Natively or Cluely?</b></summary>
+<summary><b>5. Is “Local Search” semantic vector RAG?</b></summary>
 <br/>
-No. InSync is a completely original codebase created from scratch under sole author <code>Gunjannnn30</code> and licensed under MIT.
+No. The current engine uses 48-word sliding-window chunks with stop-word filtering and TF-cosine token overlap — great for exact terminology and zero external dependencies, with matched <code>Keyword sources:</code> pills shown on answers. Neural embeddings are on the roadmap.
 </details>
 
 <details>
-<summary><b>6. How do I run InSync 100% offline with Ollama?</b></summary>
+<summary><b>6. How is <code>/api/chat</code> protected against abuse?</b></summary>
 <br/>
-Install <a href="https://ollama.com">Ollama</a>, run <code>ollama run llama3.2</code>, then open <b>Settings → AI Providers → Ollama (Local)</b>. When calling localhost from the hosted HTTPS site, set <code>OLLAMA_ORIGINS="https://insync-ai-copilot.vercel.app"</code> (or run InSync locally with <code>npm run dev</code>).
+It enforces request/prompt/system/image size limits, strict image MIME validation, HTTPS-only SSRF blocking on custom endpoints, a 25-second <code>AbortController</code> timeout, sanitized errors, and a best-effort per-instance IP rate limit (20 req/min with <code>Retry-After</code>). For high-traffic public deployments, pair it with Redis/Upstash rate limiting and user authentication.
 </details>
 
 <details>
-<summary><b>7. Is Stealth Mode guaranteed undetectable?</b></summary>
+<summary><b>7. Is “Stealth Mode” actually invisible to screen sharing?</b></summary>
 <br/>
-No software can honestly promise 100% undetectability. On the web, the Ghost <b>Undetectable</b> toggle activates the local stealth status ring. In the optional Electron shell, <code>setContentProtection(true)</code> requests OS screen-share exclusion on a best-effort basis. It is <b>not</b> designed to bypass OS-level proctoring software (Pearson VUE, ProctorU, Respondus) or external cameras.
+No. On the web, toggling <b>Detectable / Stealth (UI)</b> only updates an in-app visual indicator and ring. OS-level window exclusion (<code>setContentProtection(true)</code>) exists only in the optional Electron wrapper and is still best-effort depending on the OS and meeting app.
 </details>
 
 <details>
-<summary><b>8. Why does a direct browser BYOK call sometimes fall back?</b></summary>
+<summary><b>8. What if my browser doesn’t support SpeechRecognition or I deny permissions?</b></summary>
 <br/>
-If an external LLM API rejects a browser-origin request due to CORS, rate limiting, or an expired key, InSync catches the failure gracefully and streams an instant fallback answer with a clear notice so your live session never stalls.
+<code>LiveStudio</code> shows an explicit recovery banner explaining the issue with direct buttons to <b>Retry Mic</b>, <b>Retry Tab Audio</b>, or fall back to <b>Try Preview Demo</b>.
 </details>
 
 <details>
-<summary><b>9. How do I back up or erase my account data?</b></summary>
+<summary><b>9. How do I run InSync 100% locally with Ollama?</b></summary>
 <br/>
-Open <b>Avatar / Settings → Account &amp; Data</b> to download a complete JSON backup (<code>insync-&lt;id&gt;-backup.json</code>) or click <b>Reset Vault</b> to restore factory defaults.
+Install <a href="https://ollama.com">Ollama</a>, run <code>ollama run llama3.2</code>, then open <b>Settings → AI Providers → Ollama (Local)</b>. From the hosted HTTPS app, set <code>OLLAMA_ORIGINS="https://insync-ai-copilot.vercel.app"</code> (or run locally via <code>npm run dev</code>).
 </details>
 
 <details>
-<summary><b>10. Does browser Mic STT work in every browser?</b></summary>
+<summary><b>10. How do I export or wipe my browser data?</b></summary>
 <br/>
-Live <b>Mic STT</b> uses the Web Speech API, which is supported best in <b>Google Chrome</b> and <b>Microsoft Edge</b>. If unavailable, the built-in <b>Run Demo</b> simulator remains fully functional in any browser.
+Open <b>Avatar / Settings → Account &amp; Data</b> to export a JSON backup (<code>insync-&lt;id&gt;-backup.json</code>) or click <b>Reset Vault</b>.
 </details>
 
 <details>
-<summary><b>11. How do Visual Answers draw diagrams?</b></summary>
+<summary><b>11. Is this project a fork of Natively or Cluely?</b></summary>
 <br/>
-Whenever a response includes a fenced <code>```mermaid</code> block (via prompt, <b>Visual Answer</b> quick button, or <code>/diagram</code>), <code>MermaidBlock.tsx</code> lazily loads Mermaid v11, applies your current Dark/Light theme, and renders a crisp inline SVG with source inspection and copy support.
-</details>
-
-<details>
-<summary><b>12. Can I modify and deploy my own version commercially?</b></summary>
-<br/>
-Yes. InSync is released under the permissive <b>MIT License</b>.
+No. InSync is an original codebase written from scratch by sole author <code>Gunjannnn30</code> under the MIT License.
 </details>
 
 ---
 
-## 🤝 Responsible Use & Roadmap
+## Responsible Use & Roadmap
 
-InSync is intended for **learning, interview preparation, technical clarity, accessibility, and bot-free meeting notes**. Users are responsible for complying with recording consent laws, workplace guidelines, and academic integrity policies.
+InSync is built for **learning, interview preparation, technical clarity, accessibility, and bot-free note taking**. Users are responsible for complying with recording consent laws, workplace rules, and academic integrity policies.
 
 ```mermaid
-timeline
-    title InSync Product Roadmap
-    section v1.0 (Initial Build)
-        Foundation : Core React 19 + TS + Tailwind v4 architecture & Local RAG
-    section v2.0 (Current Live Release)
-        Product UX : Original macOS-style My InSync launcher & dual-theme glass UI
-        Auth : SHA-256 salted login, Sign Up, Guest Mode & isolated vaults
-        Productivity : Tabbed Settings modal, Calendar .ics sync & About/Skills section
-    section v2.1 (Next)
-        Speech : On-device Whisper WebGPU / Transformers.js transcription
-        Docs : Client-side PDF text extraction via pdf.js
-        Mobile : Encrypted WebRTC phone companion mirror
+flowchart LR
+    V1["v1.0 Foundation<br/>React 19 + TS + Local Keyword Search"] --> V2["v2.2 Product UX<br/>Launcher · Local Profiles · /api/chat"]
+    V2 --> V23["v2.3 Honesty & Security (Current)<br/>SSE Streaming · Hardened Proxy · PBKDF2<br/>Tab Audio Monitor · Clear Preview/Live UI"]
+    V23 --> NEXT["Planned Next<br/>Remote Tab Audio STT Backend/Whisper ·<br/>Local Embeddings · Redis Rate Limit"]
 ```
 
 ---
 
-## 👨‍💻 About the Creator & Skills
+## About the Creator & Skills
 
 <div align="center">
 
 ### Built & Maintained Solely by [**Gunjannnn30**](https://github.com/Gunjannnn30)
 
-*Full-Stack Engineer · UI/UX Systems Builder · Applied AI & Local-First Web Architect*
+*Full-Stack Engineer · Applied AI & Transparent Web Systems Builder*
 
 [![GitHub Profile](https://img.shields.io/badge/GitHub-Gunjannnn30-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Gunjannnn30)
-[![Live Product](https://img.shields.io/badge/Live%20Product-InSync%20v2.0-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
+[![Live Product](https://img.shields.io/badge/Live%20Product-InSync%20v2.3-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
 
 </div>
 
-### Technical Skills & Capabilities Demonstrated in InSync
+### Technical Skills Demonstrated in InSync v2.3
 
 | Domain | Skills & Technologies |
 | :--- | :--- |
-| **Frontend & UI Architecture** | `React 19` · `TypeScript 5.8 (Strict)` · `Tailwind CSS v4` · `Vite 6` · `CSS Design Tokens` · `Glassmorphism / Liquid Glass` · `Responsive Mobile/Desktop Layouts` · `Native <dialog> Top-Layer Animations` · `WCAG Accessibility` |
-| **AI, NLP & Retrieval Systems** | `Multi-Provider BYOK LLM Routing` · `Google Gemini API` · `OpenAI / Groq SSE` · `Ollama Offline Local AI` · `Client-Side Local RAG` · `Sliding-Window Chunking` · `Cosine Similarity Ranking` · `Prompt Engineering` · `Auto-Answer Heuristic Gating` |
-| **Security & Cryptography** | `Web Crypto API (SHA-256)` · `Cryptographic Random Salting` · `Isolated Per-User Storage Vaults` · `HTTP Security Headers (CSP/XFO/nosniff)` · `Electron Sandboxing & Content Protection` |
-| **Browser APIs & Media** | `Web Audio API (AnalyserNode)` · `Web Speech Recognition STT` · `getDisplayMedia Screen Capture` · `Document Picture-in-Picture API` · `HTML5 Canvas Waveforms` · `Mermaid v11 Dynamic SVG Rendering` · `iCalendar (.ics) Parsing` |
-| **Shipping & DevOps** | `Git & GitHub` · `Vercel Edge Deployments` · `Code Splitting & Bundle Optimization` · `Electron Desktop Shell` · `System Architecture Diagramming` · `Technical Documentation` |
-
-### Product Philosophy
-
-- **Privacy over Surveillance:** No meeting bots, no hidden telemetry, no centralized transcript databases.
-- **Clarity over Clutter:** Designed so high-stakes information stays scannable in under one second.
-- **Local-First Durability:** Full workspace functionality with zero backend dependencies, instant backups, and optional offline inference.
-- **Honest Engineering:** Transparent latency metrics, graceful fallbacks, and honest statements about browser/OS limits.
+| **Frontend & Design Systems** | `React 19` · `TypeScript 5.8 (Strict)` · `Tailwind CSS v4` · `Vite 6` · `CSS Design Tokens` · `Native <dialog>` · `Accessible Recovery UX` |
+| **AI, Streaming & Search** | `True SSE Token Streaming` · `Ollama NDJSON Streaming` · `Multi-Provider BYOK Routing` · `Multimodal Vision` · `Keyword TF-Cosine Search & Citations` · `JD Coverage Matching` |
+| **Backend & Proxy Hardening** | `Vercel Serverless Functions` · `SSRF Blocklists & URL Validation` · `Payload Size & MIME Guards` · `Sliding-Window Rate Limiting` · `AbortController Timeouts` |
+| **Security & Cryptography** | `Web Crypto PBKDF2-HMAC-SHA256 (210k)` · `Constant-Time Compare` · `HTTP Security Headers` · `Plain Privacy Boundary Communication` |
+| **Browser APIs & Media** | `Web Speech Recognition (Mic STT)` · `getDisplayMedia (Tab Audio + Snap)` · `Web Audio AnalyserNode` · `Document Picture-in-Picture` · `Mermaid v11 Lazy SVG` · `.ics Parsing` |
+| **Shipping & Documentation** | `Git & GitHub` · `Vercel Deployments` · `Architecture Diagramming` · `Honest Technical Writing` |
 
 ---
 

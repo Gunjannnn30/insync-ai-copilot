@@ -5,9 +5,18 @@ interface AudioVisualizerProps {
   label: string;
   color: string;
   useRealMic?: boolean;
+  externalStream?: MediaStream | null;
+  simulated?: boolean;
 }
 
-export function AudioVisualizer({ active, label, color, useRealMic = false }: AudioVisualizerProps) {
+export function AudioVisualizer({
+  active,
+  label,
+  color,
+  useRealMic = false,
+  externalStream = null,
+  simulated = false,
+}: AudioVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -17,7 +26,7 @@ export function AudioVisualizer({ active, label, color, useRealMic = false }: Au
     if (!ctx) return;
 
     let rafId = 0;
-    let stream: MediaStream | null = null;
+    let micStream: MediaStream | null = null;
     let audioCtx: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
     let dataArray: Uint8Array | null = null;
@@ -25,22 +34,33 @@ export function AudioVisualizer({ active, label, color, useRealMic = false }: Au
 
     const bars = 24;
 
-    const setupMic = async () => {
-      if (!active || !useRealMic || !navigator.mediaDevices?.getUserMedia) return;
+    const connectAnalyser = (stream: MediaStream) => {
+      if (!stream.getAudioTracks().length) return;
+      audioCtx = new AudioContext();
+      const source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      source.connect(analyser);
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+    };
+
+    const setup = async () => {
+      if (!active) return;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioCtx = new AudioContext();
-        const source = audioCtx.createMediaStreamSource(stream);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        if (externalStream && externalStream.getAudioTracks().length > 0) {
+          connectAnalyser(externalStream);
+          return;
+        }
+        if (useRealMic && navigator.mediaDevices?.getUserMedia) {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          connectAnalyser(micStream);
+        }
       } catch {
-        // Fallback to smooth animated pulse
+        // Leave analyser null; visualizer will stay calm/flat unless simulated
       }
     };
 
-    void setupMic();
+    void setup();
 
     const draw = () => {
       const w = canvas.width;
@@ -59,10 +79,12 @@ export function AudioVisualizer({ active, label, color, useRealMic = false }: Au
         let level = 0.12;
         if (active) {
           if (dataArray && analyser) {
-            level = Math.max(0.14, (dataArray[i % dataArray.length] ?? 20) / 255);
-          } else {
+            level = Math.max(0.14, (dataArray[i % dataArray.length] ?? 18) / 255);
+          } else if (simulated) {
             const wave = Math.sin(phase + i * 0.42) * 0.35 + Math.sin(phase * 1.7 + i * 0.9) * 0.25;
             level = Math.max(0.15, Math.min(0.95, 0.48 + wave));
+          } else {
+            level = 0.14;
           }
         }
         const barH = Math.max(3, level * (h - 4));
@@ -84,13 +106,13 @@ export function AudioVisualizer({ active, label, color, useRealMic = false }: Au
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
-      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (micStream) micStream.getTracks().forEach((t) => t.stop());
       if (audioCtx) void audioCtx.close();
     };
-  }, [active, color, useRealMic]);
+  }, [active, color, useRealMic, externalStream, simulated]);
 
   return (
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center gap-2 min-w-0">
       <span
         className={`w-2 h-2 rounded-full shrink-0 ${active ? 'animate-live-dot' : ''}`}
         style={{ background: active ? color : 'var(--text-muted)' }}
@@ -98,7 +120,7 @@ export function AudioVisualizer({ active, label, color, useRealMic = false }: Au
       <span className="text-[11px] font-medium truncate shrink-0" style={{ color: 'var(--text-secondary)' }}>
         {label}
       </span>
-      <canvas ref={canvasRef} width={118} height={24} className="shrink-0" aria-hidden="true" />
+      <canvas ref={canvasRef} width={108} height={22} className="shrink-0" aria-hidden="true" />
     </div>
   );
 }

@@ -28,13 +28,13 @@ const SKILL_CATEGORIES = [
     ],
   },
   {
-    title: 'AI, LLMs & Applied RAG',
+    title: 'AI, LLMs & Local Search',
     icon: Sparkles,
     color: '#A78BFA',
     skills: [
       { name: 'Multi-Provider LLM Routing (BYOK)', level: 94, tag: 'Expert' },
       { name: 'Gemini / OpenAI / Claude / Groq', level: 92, tag: 'Expert' },
-      { name: 'Local RAG & Cosine Similarity', level: 89, tag: 'Advanced' },
+      { name: 'Keyword Local Search (TF-Cosine)', level: 89, tag: 'Advanced' },
       { name: 'Vision OCR & Prompt Engineering', level: 90, tag: 'Advanced' },
     ],
   },
@@ -43,10 +43,10 @@ const SKILL_CATEGORIES = [
     icon: Server,
     color: '#34D399',
     skills: [
-      { name: 'Vercel Serverless Functions', level: 90, tag: 'Advanced' },
-      { name: 'CORS-Free API Proxy Design', level: 91, tag: 'Advanced' },
-      { name: 'Node.js & REST Architecture', level: 89, tag: 'Advanced' },
-      { name: 'Error Handling & Fallback Systems', level: 93, tag: 'Expert' },
+      { name: 'Vercel Serverless SSE Streaming', level: 92, tag: 'Expert' },
+      { name: 'Hardened /api/chat Proxy Design', level: 92, tag: 'Expert' },
+      { name: 'SSRF Guards & Rate Limiting', level: 89, tag: 'Advanced' },
+      { name: 'Honest Error & Fallback Systems', level: 93, tag: 'Expert' },
     ],
   },
   {
@@ -54,10 +54,10 @@ const SKILL_CATEGORIES = [
     icon: Lock,
     color: '#F3C969',
     skills: [
-      { name: 'Web Crypto SHA-256 Salted Auth', level: 88, tag: 'Advanced' },
-      { name: 'Per-User Isolated Vaults', level: 90, tag: 'Advanced' },
-      { name: 'Security Headers & CSP Hardening', level: 86, tag: 'Advanced' },
-      { name: 'Electron Sandboxing & Privacy', level: 84, tag: 'Proficient' },
+      { name: 'PBKDF2-HMAC-SHA256 (210k Rounds)', level: 88, tag: 'Advanced' },
+      { name: 'Local Browser Profile Separation', level: 90, tag: 'Advanced' },
+      { name: 'Security Headers & Input Limits', level: 88, tag: 'Advanced' },
+      { name: 'Transparent Privacy Boundaries', level: 92, tag: 'Expert' },
     ],
   },
   {
@@ -65,8 +65,8 @@ const SKILL_CATEGORIES = [
     icon: Cpu,
     color: '#60A5FA',
     skills: [
+      { name: 'Mic STT + Tab Audio Level Monitor', level: 88, tag: 'Advanced' },
       { name: 'Web Audio API & Canvas Waveforms', level: 88, tag: 'Advanced' },
-      { name: 'Web Speech Recognition STT', level: 87, tag: 'Advanced' },
       { name: 'getDisplayMedia Screen Capture', level: 89, tag: 'Advanced' },
       { name: 'Document PiP & Mermaid v11 SVG', level: 91, tag: 'Advanced' },
     ],
@@ -85,12 +85,12 @@ const SKILL_CATEGORIES = [
 ];
 
 const SHIPPED_HIGHLIGHTS = [
-  'CORS-free /api/chat serverless proxy supporting Gemini, OpenAI, Anthropic Claude, Groq & Custom endpoints',
-  'Real Vision screenshot analysis (base64 PNG attached to Gemini, OpenAI & Anthropic multimodal APIs)',
-  'Web Crypto SHA-256 salted login, signup, Guest Explorer & isolated per-user local storage vaults',
-  'Dual-channel Web Audio waveform visualizers + live Web Speech STT with Auto-Answer question gating',
-  'Lazy-loaded Mermaid v11 Visual Answers with themed inline SVG rendering & raw source toggle',
-  'Client-side Local RAG (48-word sliding-window chunking, cosine similarity) + Role Insight JD matcher',
+  'Hardened /api/chat SSE proxy (SSRF blocklist, HTTPS-only custom URLs, 32k prompt / 3.5MB image limits, 20 req/min/IP limit, 25s timeout)',
+  'True SSE token streaming for Gemini, OpenAI, Anthropic Claude, Groq & Custom endpoints + Ollama NDJSON streaming',
+  'PBKDF2-HMAC-SHA256 (210k rounds) local profile separation with plain disclosure of unencrypted localStorage boundaries',
+  'Real Mic STT (Web Speech API) + Tab Audio level monitor (getDisplayMedia) with graceful permission recovery banners',
+  'Honest preview vs live labeling: real measured TTFT only when streamed, zero fabricated demo timings or token counts',
+  'Keyword-based local search (48-word sliding windows, TF-cosine similarity) with inline source citations & JD matcher',
 ];
 
 export function AboutSection() {
@@ -104,7 +104,7 @@ export function AboutSection() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-bold m-0">InSync AI Copilot</h2>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/15 border border-white/25">
-                v2.1.0 Live
+                v2.3.0 Live
               </span>
             </div>
             <p className="text-xs text-sky-100/90 m-0">
@@ -145,7 +145,7 @@ export function AboutSection() {
           Product Mission & Engineering Philosophy
         </h3>
         <p className="text-xs sm:text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-          InSync proves that real-time AI meeting copilots can be fast, private, and beautifully crafted without forced cloud storage or recording bots. Every layer—from salted local accounts and dual-channel speech capture to multimodal Vision screen analysis, RAG retrieval, and CORS-free serverless AI proxying—is engineered for clarity, ownership, and real-world reliability.
+          InSync aims to show that a browser-first AI meeting copilot can be fast, transparent, and well-crafted without recording bots. It clearly separates what runs immediately in preview mode, what requires browser permissions (Mic STT, Tab Audio monitor, screen capture), and what requires a live AI key streamed through the hardened stateless <code>/api/chat</code> proxy—with honest metrics and clear privacy boundaries throughout.
         </p>
       </div>
 
@@ -199,7 +199,7 @@ export function AboutSection() {
       <div className="rounded-2xl p-5 border space-y-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
         <h3 className="text-xs font-semibold uppercase tracking-wider m-0 flex items-center gap-2" style={{ color: 'var(--accent-emerald)' }}>
           <Sparkles className="w-4 h-4" />
-          What These Skills Built in InSync v2.1
+          What These Skills Built in InSync v2.3
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {SHIPPED_HIGHLIGHTS.map((item) => (
@@ -217,7 +217,7 @@ export function AboutSection() {
           { label: 'Sole Author', value: 'Gunjannnn30', icon: Github },
           { label: 'License', value: 'MIT Open', icon: ShieldCheck },
           { label: 'AI Proxy', value: 'Vercel Edge / API', icon: Database },
-          { label: 'Release', value: 'InSync v2.1.0', icon: Code2 },
+          { label: 'Release', value: 'InSync v2.3.0', icon: Code2 },
         ].map((item) => (
           <div
             key={item.label}

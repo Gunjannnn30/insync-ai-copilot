@@ -46,6 +46,7 @@ export interface StoredCredential {
   account: UserAccount;
   salt: string;
   passwordHash: string;
+  kdf?: 'pbkdf2-sha256-210k' | 'sha256-legacy';
 }
 
 export interface TranscriptEntry {
@@ -55,16 +56,19 @@ export interface TranscriptEntry {
   text: string;
   timestamp: number;
   isQuestion?: boolean;
+  isSimulated?: boolean;
 }
 
 export interface LatencyTrace {
-  sttMs: number;
+  sttMs?: number;
   routingMs: number;
-  ttftMs: number;
+  ttftMs?: number;
   totalMs: number;
-  tokensPerSec: number;
+  tokensPerSec?: number;
   provider: string;
   model: string;
+  isSimulated?: boolean;
+  streamed?: boolean;
 }
 
 export interface CopilotMessage {
@@ -78,6 +82,8 @@ export interface CopilotMessage {
   screenshotAttached?: boolean;
   latency?: LatencyTrace;
   streaming?: boolean;
+  isSimulated?: boolean;
+  citations?: { title: string; type: 'meeting' | 'file' | 'resume'; score: number }[];
 }
 
 export interface ActionItem {
@@ -104,6 +110,7 @@ export interface MeetingRecord {
   copilotHistory: CopilotMessage[];
   tags: string[];
   followUpDraft?: string;
+  isSample?: boolean;
 }
 
 export interface PersonaMode {

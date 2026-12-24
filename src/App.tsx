@@ -256,25 +256,45 @@ export function App() {
       setCopilotMessages((prev) =>
         prev.map((m) =>
           m.id === botMsgId
-            ? { ...m, content: result.content, source: result.source, latency: result.latency, streaming: false }
+            ? {
+                ...m,
+                content: result.content,
+                source: result.source,
+                latency: result.latency,
+                citations: result.citations,
+                isSimulated: result.isSimulated,
+                streaming: false,
+              }
             : m
         )
       );
 
-      setState((prev) => {
-        const nextQ = prev.usageStats.totalQuestions + 1;
-        const nextAvg = Math.round((prev.usageStats.avgTtftMs * prev.usageStats.totalQuestions + result.latency.ttftMs) / nextQ);
-        const key = result.latency.provider.split(' ')[0];
-        return {
-          ...prev,
-          usageStats: {
-            totalQuestions: nextQ,
-            totalTokensEst: prev.usageStats.totalTokensEst + result.estimatedTokens,
-            avgTtftMs: nextAvg,
-            providerCalls: { ...prev.usageStats.providerCalls, [key]: (prev.usageStats.providerCalls[key] ?? 0) + 1 },
-          },
-        };
-      });
+      // Keep usage analytics honest: never mix preview/simulated answers into live telemetry
+      if (!result.isSimulated) {
+        setState((prev) => {
+          const nextQ = prev.usageStats.totalQuestions + 1;
+          const measuredTtft =
+            result.latency.streamed && typeof result.latency.ttftMs === 'number'
+              ? result.latency.ttftMs
+              : undefined;
+          const nextAvg =
+            measuredTtft !== undefined
+              ? prev.usageStats.avgTtftMs > 0
+                ? Math.round((prev.usageStats.avgTtftMs * prev.usageStats.totalQuestions + measuredTtft) / nextQ)
+                : measuredTtft
+              : prev.usageStats.avgTtftMs;
+          const key = result.latency.provider.split(' ')[0];
+          return {
+            ...prev,
+            usageStats: {
+              totalQuestions: nextQ,
+              totalTokensEst: prev.usageStats.totalTokensEst + result.estimatedTokens,
+              avgTtftMs: nextAvg,
+              providerCalls: { ...prev.usageStats.providerCalls, [key]: (prev.usageStats.providerCalls[key] ?? 0) + 1 },
+            },
+          };
+        });
+      }
 
       if (screenshot) setScreenPreviewUrl(null);
       setIsGenerating(false);
@@ -301,7 +321,7 @@ export function App() {
         transcript.length > 0
           ? `Captured ${transcript.length} turns in ${activeMode.name} mode. Opened with: "${transcript[0].text.slice(0, 140)}…"`
           : `Saved session notes and ${copilotMessages.filter((m) => m.role === 'assistant').length} AI answers from ${activeMode.name} mode.`,
-      decisions: ['Session transcript and Visual Answers saved locally to your private account vault.'],
+      decisions: ['Session transcript and answers saved in browser localStorage (unencrypted).'],
       actionItems: [
         { id: `ai-${Date.now()}-1`, owner: 'you', text: 'Review follow-up email draft and send recap.', done: false },
         { id: `ai-${Date.now()}-2`, owner: 'them', text: 'Confirm next steps and follow-up timing.', done: false },
@@ -310,10 +330,11 @@ export function App() {
       transcript: [...transcript],
       copilotHistory: copilotMessages.filter((m) => m.role === 'assistant').slice(-2),
       tags: [activeMode.badge, 'Live Session'],
+      isSample: false,
     };
     setState((prev) => ({ ...prev, meetings: [newMeeting, ...prev.meetings] }));
     setSelectedMeetingId(newMeeting.id);
-    showToast('Saved to your personal meeting history.');
+    showToast('Saved to browser localStorage.');
   };
 
   // Show Authentication Screen if signed out
@@ -420,12 +441,18 @@ export function App() {
             calendarConnected={state.settings.calendarConnected}
             stealthMode={state.settings.stealthMode}
             activeMode={activeMode}
+            isLiveProvider={effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey}
+            isGuest={account.isGuest}
             onToggleStealth={() => {
               setState((prev) => ({
                 ...prev,
                 settings: { ...prev.settings, stealthMode: !prev.settings.stealthMode },
               }));
-              showToast(!state.settings.stealthMode ? 'Undetectable Stealth indicator enabled.' : 'Switched to Detectable mode.');
+              showToast(
+                !state.settings.stealthMode
+                  ? 'Stealth visual indicator on (OS window hiding requires desktop app).'
+                  : 'Switched to Detectable mode.'
+              );
             }}
             onStartLive={handleStartLive}
             onOpenMeeting={(id) => {
@@ -437,7 +464,7 @@ export function App() {
             onToggleOverlay={handleToggleOverlay}
             onRefresh={() => {
               setState(loadAppState(account.id, account.name));
-              showToast('Local vault refreshed.');
+              showToast('Browser localStorage data refreshed.');
             }}
           />
         )}
@@ -498,7 +525,7 @@ export function App() {
               }
               onDeleteMeeting={(mtgId) => {
                 setState((prev) => ({ ...prev, meetings: prev.meetings.filter((m) => m.id !== mtgId) }));
-                showToast('Meeting removed from local vault.');
+                showToast('Meeting removed from browser storage.');
               }}
               modes={state.modes}
               userName={account.name}
@@ -525,6 +552,9 @@ export function App() {
         isGenerating={isGenerating}
         onAsk={(p, lbl, ss) => void handleAsk(p, lbl, ss)}
         onCaptureScreen={() => void handleCaptureScreen()}
+        providerLabel={effectiveProvider.label}
+        isLiveProvider={effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey}
+        onOpenProviders={() => handleOpenSettings('providers')}
       />
 
       {/* Spotlight Command Palette */}
@@ -595,7 +625,7 @@ export function App() {
           setState(clearAppState(account.id, account.name));
           setTranscript([]);
           setCopilotMessages([]);
-          showToast('Account vault reset to defaults.');
+          showToast('Local workspace reset to defaults.');
         }}
       />
 

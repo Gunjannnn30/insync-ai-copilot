@@ -1,8 +1,8 @@
 {
   "name": "insync-ai-copilot",
   "private": true,
-  "version": "2.2.0",
-  "description": "InSync — Privacy-first, real-time AI meeting copilot, interview assistant, and bot-free note taker with floating overlay HUD, dual-channel transcription, visual answers, and local RAG.",
+  "version": "2.3.0",
+  "description": "InSync — Transparent, bot-free AI meeting copilot with hardened SSE streaming proxy (/api/chat), Mic STT, Tab Audio level monitor, honest preview/live separation, PBKDF2 local profiles, and keyword-based local search.",
   "author": "Gunjannnn30 <gunjan.workbusiness@gmail.com>",
   "license": "MIT",
   "type": "module",

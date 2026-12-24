@@ -23,6 +23,8 @@ interface HomeLauncherProps {
   onOpenSettings: (tab?: SettingsTab) => void;
   onToggleOverlay: () => void;
   onRefresh: () => void;
+  isLiveProvider?: boolean;
+  isGuest?: boolean;
 }
 
 function formatDurationBadge(sec: number): string {
@@ -61,8 +63,11 @@ export function HomeLauncher({
   onOpenSettings,
   onToggleOverlay,
   onRefresh,
+  isLiveProvider = false,
+  isGuest = false,
 }: HomeLauncherProps) {
   const [filter, setFilter] = useState<'all' | 'system-design' | 'tech-interview' | 'sales'>('all');
+  const [showOnboarding, setShowOnboarding] = useState(true);
 
   const filteredMeetings = useMemo(() => {
     if (filter === 'all') return meetings;
@@ -110,6 +115,11 @@ export function HomeLauncher({
                 onClick={onToggleStealth}
                 role="switch"
                 aria-checked={stealthMode}
+                title={
+                  stealthMode
+                    ? 'In-app stealth indicator only on web (OS screen-share hiding requires the optional desktop wrapper)'
+                    : 'In-app privacy indicator (web browsers cannot hide tabs from OS screen sharing)'
+                }
                 className="inline-flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-full border text-[13px] font-medium transition-all cursor-pointer"
                 style={{
                   background: stealthMode ? 'rgba(52, 211, 153, 0.12)' : 'var(--bg-input)',
@@ -135,7 +145,9 @@ export function HomeLauncher({
               </button>
               </div>
               <p className="text-xs m-0 pl-0.5" style={{ color: 'var(--text-muted)' }}>
-                {meetings.length} meeting{meetings.length === 1 ? '' : 's'} indexed locally · {calendar.length} upcoming · Local Vault Ready
+                {isGuest ? 'Guest demo workspace · ' : ''}
+                {meetings.length} meeting{meetings.length === 1 ? '' : 's'} ({meetings.filter((m) => m.isSample).length} sample) · Browser localStorage (unencrypted) ·{' '}
+                {isLiveProvider ? 'Live AI connected' : 'No AI key connected'}
               </p>
             </div>
 
@@ -177,19 +189,28 @@ export function HomeLauncher({
                 Built local-first, bot-free, and ready in <strong className="text-white font-semibold">{activeMode.name}</strong> mode
               </p>
               <div className="mt-4 space-y-1 text-xs sm:text-[13px]" style={{ color: 'rgba(243, 209, 122, 0.92)' }}>
-                <div>Dual-channel audio · Sub-500ms Visual Answers & Mermaid diagrams</div>
-                <div>Local RAG memory · Zero bots joining Zoom, Meet, or Teams</div>
+                <div>Mic STT (browser SpeechRecognition) · Tab audio level monitor · Mermaid diagrams</div>
+                <div>Keyword local search · BYOK via stateless /api/chat proxy or local Ollama</div>
               </div>
-              <button
-                type="button"
-                onClick={() => onOpenSettings('about')}
-                className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer transition-transform hover:-translate-y-0.5 shadow-lg"
-                style={{ background: '#F3D999', color: '#111827' }}
-              >
-                <Sparkles className="w-4 h-4" />
-                Explore Skills & About
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('providers')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer transition-transform hover:-translate-y-0.5 shadow-lg"
+                  style={{ background: '#F3D999', color: '#111827' }}
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {isLiveProvider ? 'Manage AI Provider' : 'Connect AI Key'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('about')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-medium text-white border border-white/25 bg-white/10 hover:bg-white/20 cursor-pointer transition-colors"
+                >
+                  About & Skills
+                </button>
+              </div>
             </div>
 
             {/* Right Lavender Calendar Banner */}
@@ -252,6 +273,43 @@ export function HomeLauncher({
       {/* Lower Chronological Meeting Feed (clean OLED black-charcoal list) */}
       <section className="px-5 sm:px-10 py-8 pb-16">
         <div className="max-w-[1140px] mx-auto space-y-6">
+          {/* Concise First-Time Reality Check Banner */}
+          {showOnboarding && (
+            <div
+              className="rounded-2xl p-4 border grid grid-cols-1 md:grid-cols-3 gap-4 relative text-xs"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div>
+                <div className="font-semibold text-emerald-400 mb-1">Works immediately</div>
+                <div style={{ color: 'var(--text-secondary)' }}>
+                  Sample meetings, Preview demo simulator, Notepad, exports, and keyword search.
+                </div>
+              </div>
+              <div>
+                <div className="font-semibold text-sky-400 mb-1">Needs browser permission</div>
+                <div style={{ color: 'var(--text-secondary)' }}>
+                  Mic STT (Chrome/Edge SpeechRecognition), Tab Audio meter, and Screen Snap.
+                </div>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-amber-300 mb-1">Needs an AI key</div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    Real live streamed answers & Vision analysis. Add Gemini/Groq/OpenAI/Claude in Settings.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOnboarding(false)}
+                  className="text-[11px] shrink-0 hover:underline cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Calm Filter Pill Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -319,13 +377,18 @@ export function HomeLauncher({
                       onClick={() => onOpenMeeting(mtg.id)}
                       className="group w-full flex items-center justify-between gap-4 px-3 py-3.5 rounded-xl text-left transition-all cursor-pointer hover:bg-white/[0.045]"
                     >
-                      <span className="flex items-center gap-3 min-w-0">
+                      <span className="flex items-center gap-2.5 min-w-0">
                         <span
                           className="text-[15px] font-semibold truncate transition-colors group-hover:text-sky-400"
                           style={{ color: 'var(--text-primary)' }}
                         >
                           {mtg.title}
                         </span>
+                        {mtg.isSample && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-300 border border-amber-400/25 shrink-0">
+                            Sample
+                          </span>
+                        )}
                         <span
                           className="hidden sm:inline text-[10.5px] px-2 py-0.5 rounded-full border shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
                           style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
@@ -379,7 +442,7 @@ export function HomeLauncher({
             </div>
             <div className="flex flex-wrap items-center gap-4">
               <button type="button" onClick={() => onOpenSettings('knowledge')} className="hover:underline cursor-pointer">
-                Local RAG
+                Local Search
               </button>
               <button type="button" onClick={() => onOpenSettings('profile')} className="hover:underline cursor-pointer">
                 Resume & JD Match

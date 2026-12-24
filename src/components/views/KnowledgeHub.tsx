@@ -70,14 +70,14 @@ export function KnowledgeHub({
     <div className="space-y-5 animate-float-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold m-0">Knowledge & Local RAG</h1>
+          <h1 className="text-2xl font-bold m-0">Knowledge & Local Search</h1>
           <p className="text-xs sm:text-sm mt-1 m-0" style={{ color: 'var(--text-secondary)' }}>
-            Search across past meetings, reference files, and your resume locally—zero vectors ever leave your device.
+            Keyword-based local search (48-word sliding windows, TF-cosine similarity) across browser-stored meetings, uploaded files, and resume. Semantic embeddings are planned.
           </p>
         </div>
         <div role="tablist" aria-label="Knowledge tabs" className="flex items-center gap-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           {[
-            { id: 'rag', label: 'RAG Search' },
+            { id: 'rag', label: 'Keyword Search' },
             { id: 'profile', label: 'Profile & JD Match' },
             { id: 'files', label: `Files (${files.length})` },
           ].map((t) => (
@@ -310,7 +310,7 @@ export function KnowledgeHub({
               <div>
                 <div className="text-sm font-semibold">Add Reference Documents</div>
                 <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Upload `.md`, `.txt`, `.json`, or `.csv` files. Parsed locally in-browser and immediately searchable via RAG.
+                  Upload `.md`, `.txt`, `.json`, or `.csv` files. Parsed locally in-browser and indexed for keyword search.
                 </div>
               </div>
             </div>

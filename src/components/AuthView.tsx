@@ -82,7 +82,7 @@ export function AuthView({ onAuthenticated, initialMode = 'signin', onClose }: A
                 Your private edge in every live call.
               </h1>
               <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed m-0">
-                Real-time dual-channel transcription, Visual Answers with live architecture diagrams, floating overlay HUD, and searchable Local RAG — zero bots in the call.
+                Real-time microphone STT, live tab-audio level monitor, Visual Answers with Mermaid diagrams, floating overlay HUD, and keyword-based local search — zero bots in the call.
               </p>
             </div>
           </div>
@@ -90,11 +90,11 @@ export function AuthView({ onAuthenticated, initialMode = 'signin', onClose }: A
           <div className="space-y-2.5 pt-8">
             <div className="flex items-center gap-2 text-xs text-sky-100/90">
               <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-              SHA-256 salted auth stored strictly on your device
+              PBKDF2-HMAC-SHA256 (210k rounds) local profile separation
             </div>
             <div className="flex items-center gap-2 text-xs text-sky-100/90">
               <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-              Isolated workspace vault per account
+              localStorage separates browser workspaces — not encrypted at rest
             </div>
           </div>
         </div>
@@ -205,10 +205,10 @@ export function AuthView({ onAuthenticated, initialMode = 'signin', onClose }: A
                 <input
                   type={showPw ? 'text' : 'password'}
                   required
-                  minLength={6}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder="Minimum 8 characters"
                   className="w-full bg-transparent text-xs focus:outline-none"
                   style={{ color: 'var(--text-primary)' }}
                 />

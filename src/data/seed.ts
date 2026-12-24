@@ -309,7 +309,8 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
     ],
     notes:
       'Remember to emphasize user preference caching and quiet hours timezone conversion.\nMaya seemed really interested in how we prevented retry storms using full jitter.',
-    tags: ['System Design', 'Kafka', 'Redis', 'Interview'],
+    tags: ['Sample', 'System Design', 'Kafka', 'Redis'],
+    isSample: true,
     transcript: [
       {
         id: 't1',
@@ -318,6 +319,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         text: 'Let us design a real-time notification service that supports push, email, and SMS for 50 million events per day. How would you protect critical OTP codes from being delayed by a marketing blast?',
         timestamp: 12000,
         isQuestion: true,
+        isSimulated: true,
       },
       {
         id: 't2',
@@ -325,6 +327,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         speaker: 'You',
         text: 'I would split ingestion into priority lanes backed by isolated Kafka topics—P0 for transactional OTPs, P1 for interactive alerts, and P2 for bulk digests—each with independent consumer pools and autoscale thresholds.',
         timestamp: 28000,
+        isSimulated: true,
       },
       {
         id: 't3',
@@ -333,6 +336,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         text: 'Makes sense. How do you guarantee at-least-once processing without accidentally sending a user the same payment receipt twice?',
         timestamp: 54000,
         isQuestion: true,
+        isSimulated: true,
       },
       {
         id: 't4',
@@ -340,6 +344,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         speaker: 'You',
         text: 'Every dispatch carries a deterministic idempotency key composed of eventId, userId, and channel. Before calling the vendor, workers perform an atomic Redis SET NX EX with a 24-hour TTL and only persist the finalized state after provider acknowledgement.',
         timestamp: 71000,
+        isSimulated: true,
       },
     ],
     copilotHistory: [
@@ -351,14 +356,14 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         timestamp: 13200,
         source: 'Knowledge',
         autoTriggered: true,
+        isSimulated: true,
+        citations: [{ title: 'system-design-cheatsheet.md', type: 'file', score: 0.42 }],
         latency: {
-          sttMs: 140,
-          routingMs: 28,
-          ttftMs: 295,
-          totalMs: 1120,
-          tokensPerSec: 118,
-          provider: 'Simulation',
-          model: 'insync-fast-preview',
+          routingMs: 0,
+          totalMs: 0,
+          provider: 'Preview Data',
+          model: 'sample-fixture',
+          isSimulated: true,
         },
       },
     ],
@@ -382,7 +387,8 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
     ],
     signals: ['Zero bugs on first dry run', 'Proactively listed capacity=0 and duplicate-key edge cases'],
     notes: 'Interviewer appreciated clean helper decomposition: _remove(node) and _insertFront(node).',
-    tags: ['DSA', 'TypeScript', 'Rate Limiting'],
+    tags: ['Sample', 'DSA', 'TypeScript', 'Rate Limiting'],
+    isSample: true,
     transcript: [
       {
         id: 't21',
@@ -422,7 +428,8 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
     signals: ['Executive sponsor confirmed budget exists in Q1', 'Competitor bot recorders already banned by InfoSec'],
     concerns: ['Needs confirmation that zero raw audio persists to third-party servers'],
     notes: 'Key objection handled: "What if we use Ollama on-prem?" -> Zero external network egress.',
-    tags: ['Sales', 'Enterprise', 'Security'],
+    tags: ['Sample', 'Sales', 'Enterprise', 'Security'],
+    isSample: true,
     transcript: [
       {
         id: 't31',
@@ -588,14 +595,10 @@ export function createInitialState(): AppState {
       },
     },
     usageStats: {
-      totalQuestions: 42,
-      totalTokensEst: 18420,
-      avgTtftMs: 284,
-      providerCalls: {
-        Simulation: 31,
-        Gemini: 7,
-        Ollama: 4,
-      },
+      totalQuestions: 0,
+      totalTokensEst: 0,
+      avgTtftMs: 0,
+      providerCalls: {},
     },
   };
 }

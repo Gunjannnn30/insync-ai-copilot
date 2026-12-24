@@ -73,8 +73,8 @@ export function CommandPalette({
   const items = useMemo<PaletteItem[]>(() => {
     const navItems: PaletteItem[] = [
       { id: 'n-home', group: 'Navigate', label: 'My InSync (Home Launcher)', hint: 'Meetings feed', icon: Home, action: onGoHome },
-      { id: 'n-studio', group: 'Navigate', label: 'Start InSync (Live Studio)', hint: 'Dual audio & copilot', icon: Mic, action: onStartLive },
-      { id: 'n-rag', group: 'Settings & Tools', label: 'Knowledge & Local RAG', hint: 'Search history & files', icon: BookOpen, action: () => onOpenSettings('knowledge') },
+      { id: 'n-studio', group: 'Navigate', label: 'Start InSync (Live Studio)', hint: 'Mic STT, Tab Audio & copilot', icon: Mic, action: onStartLive },
+      { id: 'n-rag', group: 'Settings & Tools', label: 'Knowledge & Local Search', hint: 'Keyword TF-cosine search', icon: BookOpen, action: () => onOpenSettings('knowledge') },
       { id: 'n-modes', group: 'Settings & Tools', label: 'Modes & Custom Personas', hint: '9 built-in + custom', icon: Layers, action: () => onOpenSettings('modes') },
       { id: 'n-providers', group: 'Settings & Tools', label: 'AI Providers (BYOK / Ollama)', hint: 'Configure keys', icon: Settings, action: () => onOpenSettings('providers') },
       { id: 'n-about', group: 'Settings & Tools', label: 'About & Developer Skills', hint: 'Gunjannnn30', icon: Info, action: () => onOpenSettings('about') },

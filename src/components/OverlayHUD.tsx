@@ -35,6 +35,9 @@ interface OverlayHUDProps {
   isGenerating: boolean;
   onAsk: (prompt: string, label?: string, screenshot?: boolean) => void;
   onCaptureScreen: () => void;
+  providerLabel?: string;
+  isLiveProvider?: boolean;
+  onOpenProviders?: () => void;
 }
 
 export function OverlayHUD({
@@ -52,6 +55,9 @@ export function OverlayHUD({
   isGenerating,
   onAsk,
   onCaptureScreen,
+  providerLabel = 'Preview Demo',
+  isLiveProvider = false,
+  onOpenProviders,
 }: OverlayHUDProps) {
   const [pos, setPos] = useState({ x: 28, y: 24 });
   const [compact, setCompact] = useState(false);
@@ -182,11 +188,27 @@ export function OverlayHUD({
             <span
               className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-md shrink-0"
               style={{ background: 'rgba(52,211,153,0.12)', color: 'var(--accent-emerald)' }}
-              title="Stealth preview enabled"
+              title="In-app visual indicator only on web (OS screen-share exclusion requires a desktop app)"
             >
               <EyeOff className="w-2.5 h-2.5" />
-              Stealth
+              Stealth (UI)
             </span>
+          )}
+          {onOpenProviders && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onOpenProviders}
+              title={isLiveProvider ? `Connected to ${providerLabel}` : 'Click to connect a live AI key'}
+              className="hidden sm:inline-flex items-center gap-1 text-[9.5px] font-mono px-1.5 py-0.5 rounded-md border shrink-0 cursor-pointer hover:bg-white/10"
+              style={{
+                borderColor: isLiveProvider ? 'rgba(52,211,153,0.35)' : 'rgba(245,158,11,0.35)',
+                color: isLiveProvider ? 'var(--accent-emerald)' : '#FBBF24',
+                background: isLiveProvider ? 'rgba(52,211,153,0.08)' : 'rgba(245,158,11,0.08)',
+              }}
+            >
+              {isLiveProvider ? providerLabel : 'Connect Key'}
+            </button>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
@@ -306,12 +328,29 @@ export function OverlayHUD({
                         </span>
                       )}
                     </div>
-                    {msg.latency && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono" style={{ color: 'var(--accent-emerald)' }}>
-                        <Zap className="w-2.5 h-2.5" />
-                        {msg.latency.ttftMs}ms
-                      </span>
-                    )}
+                    {(() => {
+                      const isSim = Boolean(msg.isSimulated || msg.latency?.isSimulated);
+                      if (msg.role === 'assistant' && isSim) {
+                        return (
+                          <span className="inline-flex items-center gap-1 text-[9.5px] font-mono px-1.5 py-0.5 rounded border border-amber-400/30 bg-amber-500/10 text-amber-300">
+                            Simulated Preview
+                          </span>
+                        );
+                      }
+                      if (msg.latency && !isSim) {
+                        const metric =
+                          msg.latency.streamed && typeof msg.latency.ttftMs === 'number'
+                            ? `TTFT ${msg.latency.ttftMs}ms`
+                            : `Response ${msg.latency.totalMs}ms`;
+                        return (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono" style={{ color: 'var(--accent-emerald)' }}>
+                            <Zap className="w-2.5 h-2.5" />
+                            {metric}
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                   {msg.role === 'assistant' ? (
                     <RichContent content={msg.content} />
