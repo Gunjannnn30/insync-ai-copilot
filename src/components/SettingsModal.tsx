@@ -72,10 +72,10 @@ interface SettingsModalProps {
 const NAV_TABS: { id: SettingsTab; label: string; icon: typeof Sliders }[] = [
   { id: 'general', label: 'General', icon: Sliders },
   { id: 'providers', label: 'AI Providers', icon: Cpu },
-  { id: 'overlay', label: 'Overlay & Stealth', icon: EyeOff },
+  { id: 'overlay', label: 'Overlay', icon: EyeOff },
   { id: 'profile', label: 'Profile & JD', icon: Sparkles },
-  { id: 'knowledge', label: 'Local Search', icon: BookOpen },
-  { id: 'modes', label: 'Modes & Personas', icon: Layers },
+  { id: 'knowledge', label: 'Keyword Search', icon: BookOpen },
+  { id: 'modes', label: 'Modes', icon: Layers },
   { id: 'actions', label: 'Buttons & Skills', icon: Wand2 },
   { id: 'account', label: 'Account & Data', icon: User },
   { id: 'about', label: 'About & Skills', icon: Info },
@@ -176,6 +176,14 @@ export function SettingsModal({
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  // Auto-hide revealed API keys after 15 seconds
+  useEffect(() => {
+    if (!showKey) return;
+    const t = window.setTimeout(() => setShowKey(false), 15000);
+    return () => window.clearTimeout(t);
+  }, [showKey]);
 
   useEffect(() => {
     setEditName(account.name);
@@ -356,21 +364,62 @@ export function SettingsModal({
 
             {tab === 'providers' && (
               <div className="space-y-4">
-                {serverCaps?.defaultProvider ? (
-                  <div className="rounded-2xl px-4 py-3 border border-emerald-400/30 bg-emerald-500/10 text-xs text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>
-                      Live server API key detected for <strong className="uppercase">{serverCaps.defaultProvider}</strong> via <code>/api/chat</code>. Visitors get live answers automatically!
+                <div className="rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-2 text-xs" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        background:
+                          serverCaps?.serverProviders?.[p.activeProvider] ||
+                          (p.activeProvider === 'gemini' && p.geminiKey.trim()) ||
+                          (p.activeProvider === 'openai' && p.openaiKey.trim()) ||
+                          (p.activeProvider === 'anthropic' && p.anthropicKey.trim()) ||
+                          (p.activeProvider === 'groq' && p.groqKey.trim()) ||
+                          (p.activeProvider === 'ollama' && p.ollamaUrl.trim()) ||
+                          (p.activeProvider === 'custom' && p.customUrl.trim())
+                            ? 'var(--accent-emerald)'
+                            : 'var(--accent-amber)',
+                      }}
+                    />
+                    <span className="font-semibold">{activeMeta.name}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      {serverCaps?.defaultProvider === p.activeProvider ? '· Server key active' : p.activeProvider === 'simulation' ? '· Preview only' : p.activeProvider === 'ollama' ? '· Local only' : '· Via /api/chat proxy'}
                     </span>
                   </div>
-                ) : (
-                  <div className="rounded-2xl px-4 py-3 border border-sky-400/30 bg-sky-500/10 text-xs flex items-start gap-2.5" style={{ color: 'var(--text-secondary)' }}>
-                    <Zap className="w-4 h-4 shrink-0 text-sky-400 mt-0.5" />
-                    <span>
-                      BYOK keys are stored in browser <code>localStorage</code> (unencrypted) and forwarded over HTTPS to the stateless <code>/api/chat</code> proxy (zero logging or storage) for SSE streaming. Only <strong>Ollama</strong> stays strictly on localhost. Both <strong>Google Gemini</strong> and <strong>Groq</strong> offer free tiers.
-                    </span>
+                  {p.activeProvider !== 'simulation' && (
+                    <button
+                      type="button"
+                      onClick={() => void runTest()}
+                      disabled={testing}
+                      className="brand-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                      {testing ? 'Testing…' : 'Test connection'}
+                    </button>
+                  )}
+                </div>
+
+                {testResult && (
+                  <div
+                    className={`inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl border ${
+                      testResult.ok
+                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                        : 'border-rose-400/30 bg-rose-500/10 text-rose-300'
+                    }`}
+                  >
+                    {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{testResult.message}</span>
                   </div>
                 )}
+
+                <details className="text-xs rounded-xl border px-4 py-2.5" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                  <summary className="cursor-pointer font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    Key storage & proxy privacy
+                  </summary>
+                  <p className="mt-2 mb-0 leading-relaxed">
+                    BYOK keys are stored unencrypted in browser <code>localStorage</code> and sent over HTTPS to the stateless <code>/api/chat</code> proxy (zero logging or storage). Only <strong>Ollama</strong> connects directly to localhost without leaving your machine.
+                  </p>
+                </details>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {PROVIDERS.filter((item) => item.id !== 'simulation').map((item) => {
@@ -574,8 +623,8 @@ export function SettingsModal({
               <div className="space-y-4 max-w-2xl">
                 <div className="rounded-2xl p-4 border flex items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div>
-                    <div className="text-xs font-semibold">Undetectable Stealth Indicator</div>
-                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Enables stealth border locally; OS window exclusion applies in the Electron wrapper.</div>
+                    <div className="text-xs font-semibold">Stealth indicator (in-app only)</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>In the browser, the HUD is part of the page and appears in tab shares. OS exclusion is Electron-only (best-effort).</div>
                   </div>
                   <input type="checkbox" checked={s.stealthMode} onChange={(e) => onUpdateSettings({ ...s, stealthMode: e.target.checked })} className="accent-emerald-400 w-4 h-4 cursor-pointer" />
                 </div>
@@ -583,20 +632,23 @@ export function SettingsModal({
                 <div className="rounded-2xl p-4 border space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold">Overlay Opacity</span>
-                    <span className="font-mono">{Math.round(s.overlayOpacity * 100)}%</span>
+                    <span className="font-mono">{Math.round(Math.max(0.86, s.overlayOpacity) * 100)}%</span>
                   </div>
-                  <input type="range" min={0.55} max={1} step={0.05} value={s.overlayOpacity} onChange={(e) => onUpdateSettings({ ...s, overlayOpacity: Number(e.target.value) })} className="w-full accent-sky-400 cursor-pointer" />
+                  <input type="range" min={0.86} max={1} step={0.02} value={Math.max(0.86, s.overlayOpacity)} onChange={(e) => onUpdateSettings({ ...s, overlayOpacity: Number(e.target.value) })} className="w-full accent-sky-400 cursor-pointer" />
                 </div>
 
-                <div className="rounded-2xl p-4 border space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                  <label className="text-xs font-semibold block">Desktop Process Disguise Label</label>
-                  <select value={s.processDisguise} onChange={(e) => onUpdateSettings({ ...s, processDisguise: e.target.value as AppSettings['processDisguise'] })} className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}>
-                    <option value="none">InSync (Default)</option>
-                    <option value="Terminal">Terminal</option>
-                    <option value="Activity Monitor">Activity Monitor</option>
-                    <option value="System Settings">System Settings</option>
-                  </select>
-                </div>
+                <details className="rounded-2xl p-4 border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <summary className="text-xs font-semibold cursor-pointer">Desktop wrapper options (Electron)</summary>
+                  <div className="mt-3 space-y-2">
+                    <label className="text-[11px] block" style={{ color: 'var(--text-muted)' }}>Process label (optional desktop app only)</label>
+                    <select value={s.processDisguise} onChange={(e) => onUpdateSettings({ ...s, processDisguise: e.target.value as AppSettings['processDisguise'] })} className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}>
+                      <option value="none">InSync (Default)</option>
+                      <option value="Terminal">Terminal</option>
+                      <option value="Activity Monitor">Activity Monitor</option>
+                      <option value="System Settings">System Settings</option>
+                    </select>
+                  </div>
+                </details>
               </div>
             )}
 
@@ -693,13 +745,42 @@ export function SettingsModal({
                   <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                     Meetings, modes, skills, resume, and settings live in browser <code>localStorage</code> as unencrypted JSON separated per local profile (not strong server-side auth or encrypted rest storage). Export a backup or reset this workspace below.
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={() => downloadTextFile(`insync-${account.id}-backup.json`, JSON.stringify(state, null, 2), 'application/json')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/10" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}>
-                      <Download className="w-3.5 h-3.5" /> Export Backup
+                      <Download className="w-3.5 h-3.5" /> Export backup
                     </button>
-                    <button type="button" onClick={onResetAll} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-rose-500/20 text-rose-400" style={{ borderColor: 'rgba(251,113,133,0.35)' }}>
-                      <Trash2 className="w-3.5 h-3.5" /> Reset Vault
-                    </button>
+                    {!confirmClearAll ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearAll(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-rose-500/20 text-rose-400"
+                        style={{ borderColor: 'rgba(251,113,133,0.35)' }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remove keys & clear local data
+                      </button>
+                    ) : (
+                      <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 border border-rose-500/40 bg-rose-500/10 text-xs">
+                        <span className="text-rose-200">Confirm erase?</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onResetAll();
+                            setConfirmClearAll(false);
+                          }}
+                          className="px-2.5 py-0.5 rounded-full bg-rose-500 text-white font-semibold cursor-pointer"
+                        >
+                          Yes, clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearAll(false)}
+                          className="px-2 py-0.5 cursor-pointer hover:underline"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

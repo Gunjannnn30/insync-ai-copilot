@@ -2,6 +2,7 @@ const { app, BrowserWindow, globalShortcut } = require('electron');
 const path = require('node:path');
 
 let mainWindow = null;
+let isAlwaysOnTop = true;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -9,9 +10,10 @@ function createWindow() {
     height: 820,
     minWidth: 920,
     minHeight: 620,
-    backgroundColor: '#080A0F',
+    backgroundColor: '#090B0F',
     titleBarStyle: 'hiddenInset',
     autoHideMenuBar: true,
+    alwaysOnTop: isAlwaysOnTop,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -19,7 +21,11 @@ function createWindow() {
     },
   });
 
-  // Enable OS-level content protection so screen-share tools can exclude the window (best-effort)
+  // Keep the window above other desktop apps when enabled (toggle with Ctrl/Cmd + Shift + T)
+  mainWindow.setAlwaysOnTop(isAlwaysOnTop, 'floating');
+
+  // Best-effort OS-level content protection so screen-share tools can exclude this window.
+  // Visibility varies by OS compositor and meeting client.
   mainWindow.setContentProtection(true);
 
   const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
@@ -41,6 +47,12 @@ app.whenReady().then(() => {
       mainWindow.show();
       mainWindow.focus();
     }
+  });
+
+  globalShortcut.register('CommandOrControl+Shift+T', () => {
+    if (!mainWindow) return;
+    isAlwaysOnTop = !isAlwaysOnTop;
+    mainWindow.setAlwaysOnTop(isAlwaysOnTop, 'floating');
   });
 
   app.on('activate', () => {

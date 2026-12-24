@@ -1,8 +1,8 @@
 {
   "name": "insync-ai-copilot",
   "private": true,
-  "version": "2.3.0",
-  "description": "InSync — Transparent, bot-free AI meeting copilot with hardened SSE streaming proxy (/api/chat), Mic STT, Tab Audio level monitor, honest preview/live separation, PBKDF2 local profiles, and keyword-based local search.",
+  "version": "2.4.0",
+  "description": "InSync — Focused, bot-free AI meeting copilot with hardened SSE proxy (/api/chat), quiet macOS-style UI, opaque two-level Overlay HUD, Document PiP snapshot, and honest privacy boundaries.",
   "author": "Gunjannnn30 <gunjan.workbusiness@gmail.com>",
   "license": "MIT",
   "type": "module",

@@ -104,7 +104,7 @@ export function AboutSection() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-bold m-0">InSync AI Copilot</h2>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/15 border border-white/25">
-                v2.3.0 Live
+                v2.4.0 Live
               </span>
             </div>
             <p className="text-xs text-sky-100/90 m-0">
@@ -199,7 +199,7 @@ export function AboutSection() {
       <div className="rounded-2xl p-5 border space-y-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
         <h3 className="text-xs font-semibold uppercase tracking-wider m-0 flex items-center gap-2" style={{ color: 'var(--accent-emerald)' }}>
           <Sparkles className="w-4 h-4" />
-          What These Skills Built in InSync v2.3
+          What These Skills Built in InSync v2.4
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {SHIPPED_HIGHLIGHTS.map((item) => (
@@ -217,7 +217,7 @@ export function AboutSection() {
           { label: 'Sole Author', value: 'Gunjannnn30', icon: Github },
           { label: 'License', value: 'MIT Open', icon: ShieldCheck },
           { label: 'AI Proxy', value: 'Vercel Edge / API', icon: Database },
-          { label: 'Release', value: 'InSync v2.3.0', icon: Code2 },
+          { label: 'Release', value: 'InSync v2.4.0', icon: Code2 },
         ].map((item) => (
           <div
             key={item.label}

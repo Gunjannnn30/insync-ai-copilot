@@ -1,6 +1,7 @@
 interface VercelReq {
   method?: string;
   headers?: Record<string, string | string[] | undefined>;
+  on?: (event: string, cb: () => void) => void;
   body?: {
     provider?: string;
     apiKey?: string;
@@ -21,6 +22,7 @@ interface VercelRes {
   write: (chunk: string) => boolean;
   end: (chunk?: string) => void;
   flushHeaders?: () => void;
+  on?: (event: string, cb: () => void) => void;
 }
 
 const MAX_PROMPT_CHARS = 32_000;
@@ -39,23 +41,63 @@ function getClientIp(req: VercelReq): string {
   return raw.split(',')[0].trim() || 'unknown';
 }
 
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+function checkRateLimitInstance(ip: string): { allowed: boolean; retryAfterSec: number; scope: 'instance' } {
   const now = Date.now();
   const prev = (ipHits.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
   if (prev.length >= RATE_MAX_REQUESTS) {
     const oldest = prev[0];
     const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - oldest)) / 1000));
     ipHits.set(ip, prev);
-    return { allowed: false, retryAfterSec };
+    return { allowed: false, retryAfterSec, scope: 'instance' };
   }
   prev.push(now);
   ipHits.set(ip, prev);
-  // Prevent unbounded memory growth
   if (ipHits.size > 2000) {
     const firstKey = ipHits.keys().next().value;
     if (firstKey) ipHits.delete(firstKey);
   }
-  return { allowed: true, retryAfterSec: 0 };
+  return { allowed: true, retryAfterSec: 0, scope: 'instance' };
+}
+
+async function checkRateLimit(ip: string): Promise<{ allowed: boolean; retryAfterSec: number; scope: 'distributed' | 'instance' }> {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!redisUrl || !redisToken) {
+    return checkRateLimitInstance(ip);
+  }
+  try {
+    const windowBucket = Math.floor(Date.now() / RATE_WINDOW_MS);
+    const key = `insync:rl:${ip}:${windowBucket}`;
+    const r = await fetch(`${redisUrl.replace(/\/$/, '')}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${redisToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', key],
+        ['EXPIRE', key, Math.ceil(RATE_WINDOW_MS / 1000)],
+      ]),
+    });
+    if (!r.ok) return checkRateLimitInstance(ip);
+    const out = (await r.json()) as Array<{ result?: number }>;
+    const count = Number(out?.[0]?.result ?? 0);
+    if (count > RATE_MAX_REQUESTS) {
+      const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (Date.now() % RATE_WINDOW_MS)) / 1000));
+      return { allowed: false, retryAfterSec, scope: 'distributed' };
+    }
+    return { allowed: true, retryAfterSec: 0, scope: 'distributed' };
+  } catch {
+    return checkRateLimitInstance(ip);
+  }
+}
+
+function formatUpstreamError(status: number, label: string): string {
+  if (status === 401 || status === 403) return `${label} rejected the API key (HTTP ${status}). Check your key in Settings → AI Providers.`;
+  if (status === 404) return `${label} model or endpoint not found (HTTP 404). Verify the model name.`;
+  if (status === 429) return `${label} rate limit or quota exceeded (HTTP 429). Wait a moment and retry.`;
+  if (status >= 500) return `${label} is temporarily unavailable (HTTP ${status}). Please retry.`;
+  return `${label} request failed (HTTP ${status}). Check your key, model, and prompt.`;
 }
 
 function isBlockedHostname(hostname: string): boolean {
@@ -194,9 +236,10 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   }
 
-  // Enforce per-IP rate limit (best-effort per instance)
+  // Enforce per-IP rate limit (distributed via Upstash Redis when configured, else per-instance fallback)
   const ip = getClientIp(req);
-  const limit = checkRateLimit(ip);
+  const limit = await checkRateLimit(ip);
+  res.setHeader('X-RateLimit-Scope', limit.scope);
   if (!limit.allowed) {
     res.setHeader('Retry-After', String(limit.retryAfterSec));
     return res.status(429).json({
@@ -229,6 +272,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const t0 = Date.now();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  let clientClosed = false;
+  req.on?.('close', () => {
+    clientClosed = true;
+    controller.abort();
+  });
 
   try {
     // Google Gemini
@@ -258,9 +306,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       );
 
       if (!upstream.ok) {
-        const errData = (await upstream.json().catch(() => ({}))) as { error?: { message?: string } };
         return res.status(upstream.status).json({
-          error: errData?.error?.message || `Gemini request failed (HTTP ${upstream.status}).`,
+          error: formatUpstreamError(upstream.status, 'Gemini'),
         });
       }
 
@@ -330,9 +377,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       });
 
       if (!upstream.ok) {
-        const errData = (await upstream.json().catch(() => ({}))) as { error?: { message?: string } };
         return res.status(upstream.status).json({
-          error: errData?.error?.message || `Anthropic request failed (HTTP ${upstream.status}).`,
+          error: formatUpstreamError(upstream.status, 'Anthropic'),
         });
       }
 
@@ -429,9 +475,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       });
 
       if (!upstream.ok) {
-        const errData = (await upstream.json().catch(() => ({}))) as { error?: { message?: string } };
         return res.status(upstream.status).json({
-          error: errData?.error?.message || `${label} request failed (HTTP ${upstream.status}).`,
+          error: formatUpstreamError(upstream.status, label),
         });
       }
 
@@ -469,6 +514,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     return res.status(400).json({ error: `Unsupported provider "${provider}".` });
   } catch (err) {
+    if (clientClosed) {
+      return;
+    }
     if (err instanceof Error && err.name === 'AbortError') {
       return res.status(504).json({ error: `Upstream provider timed out after ${UPSTREAM_TIMEOUT_MS / 1000}s.` });
     }

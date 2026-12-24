@@ -78,23 +78,23 @@ export function AuthView({ onAuthenticated, initialMode = 'signin', onClose }: A
             </div>
 
             <div className="space-y-3 pt-4">
-              <h1 className="text-2xl sm:text-3xl font-bold leading-tight m-0" style={{ color: '#FDE68A' }}>
-                Your private edge in every live call.
+              <h1 className="text-2xl sm:text-3xl font-bold leading-tight m-0 text-white">
+                Calm, bot-free meeting notes.
               </h1>
-              <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed m-0">
-                Real-time microphone STT, live tab-audio level monitor, Visual Answers with Mermaid diagrams, floating overlay HUD, and keyword-based local search — zero bots in the call.
+              <p className="text-xs sm:text-sm text-blue-100/80 leading-relaxed m-0">
+                Browser speech recognition, live tab audio levels, Mermaid diagrams, and keyword search — no bots in the call.
               </p>
             </div>
           </div>
 
-          <div className="space-y-2.5 pt-8">
-            <div className="flex items-center gap-2 text-xs text-sky-100/90">
+          <div className="space-y-2 pt-8">
+            <div className="flex items-center gap-2 text-xs text-sky-100/85">
               <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-              PBKDF2-HMAC-SHA256 (210k rounds) local profile separation
+              Local profile separation only (not server auth)
             </div>
-            <div className="flex items-center gap-2 text-xs text-sky-100/90">
+            <div className="flex items-center gap-2 text-xs text-sky-100/85">
               <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-              localStorage separates browser workspaces — not encrypted at rest
+              Unencrypted localStorage · BYOK uses /api/chat
             </div>
           </div>
         </div>

@@ -1,6 +1,8 @@
 # Optional Desktop Wrapper (Electron)
 
-InSync runs natively as a zero-install web application (and PWA-style browser workspace). If you want an OS-level always-on-top window with `setContentProtection(true)` and global hide/show hotkeys:
+InSync runs in the browser by default, where the Overlay HUD lives **inside the InSync page** (or in an optional Chromium Document PiP answer window).
+
+For a separate OS-level desktop window that can stay above other apps, build the bundle and install Electron locally:
 
 ```bash
 # 1. Build the web bundle
@@ -13,6 +15,9 @@ npm install --save-dev electron
 npx electron electron/main.cjs
 ```
 
-- **Global Hide / Show:** `Ctrl/Cmd + Shift + I`
-- **Screen-share privacy:** Enabled via `mainWindow.setContentProtection(true)` (best-effort; depends on OS compositor and meeting client filtering).
-- **Security:** `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true` are strictly enforced.
+## Shortcuts & Behavior
+
+- **Hide / Show window:** `Ctrl/Cmd + Shift + I`
+- **Toggle always-on-top:** `Ctrl/Cmd + Shift + T` (enabled by default via `setAlwaysOnTop(true, 'floating')`)
+- **Screen-share visibility:** calls `mainWindow.setContentProtection(true)`. This is **best-effort only** — exclusion depends on the OS compositor and meeting client, and is never guaranteed.
+- **Security:** `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true` are enforced.

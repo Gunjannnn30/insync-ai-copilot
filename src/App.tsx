@@ -450,8 +450,8 @@ export function App() {
               }));
               showToast(
                 !state.settings.stealthMode
-                  ? 'Stealth visual indicator on (OS window hiding requires desktop app).'
-                  : 'Switched to Detectable mode.'
+                  ? 'Stealth indicator on (in-app only; tab remains visible in screen shares).'
+                  : 'Indicator set to visible in share.'
               );
             }}
             onStartLive={handleStartLive}
@@ -625,7 +625,7 @@ export function App() {
           setState(clearAppState(account.id, account.name));
           setTranscript([]);
           setCopilotMessages([]);
-          showToast('Local workspace reset to defaults.');
+          showToast('API keys removed and local workspace reset.');
         }}
       />
 

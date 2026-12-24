@@ -70,9 +70,9 @@ export function KnowledgeHub({
     <div className="space-y-5 animate-float-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold m-0">Knowledge & Local Search</h1>
-          <p className="text-xs sm:text-sm mt-1 m-0" style={{ color: 'var(--text-secondary)' }}>
-            Keyword-based local search (48-word sliding windows, TF-cosine similarity) across browser-stored meetings, uploaded files, and resume. Semantic embeddings are planned.
+          <h1 className="text-xl font-semibold m-0">Keyword Search</h1>
+          <p className="text-xs mt-1 m-0" style={{ color: 'var(--text-muted)' }}>
+            Token-overlap search across meetings, uploaded files, and resume (not semantic embeddings).
           </p>
         </div>
         <div role="tablist" aria-label="Knowledge tabs" className="flex items-center gap-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -141,8 +141,8 @@ export function KnowledgeHub({
                       <BookOpen className="w-4 h-4 shrink-0" style={{ color: hit.sourceType === 'file' ? 'var(--accent-violet)' : hit.sourceType === 'resume' ? 'var(--accent-emerald)' : 'var(--accent-cyan)' }} />
                       <span className="text-xs font-semibold truncate">{hit.sourceTitle}</span>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0" style={{ background: 'var(--bg-active)', color: 'var(--accent-indigo)' }}>
-                      {Math.round(hit.score * 100)}% match
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0" style={{ background: 'var(--bg-active)', color: 'var(--accent-cyan)' }}>
+                      {Math.round(hit.score * 100)}% overlap
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
@@ -258,16 +258,16 @@ export function KnowledgeHub({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-xl font-bold font-mono">{coverage.score}%</span>
-                  <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Match</span>
+                  <span className="text-[9px]" style={{ color: 'var(--text-muted)' }}>Overlap</span>
                 </div>
               </div>
               <div className="space-y-1">
-                <h2 className="text-sm font-bold m-0 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-indigo)' }} />
-                  Role Insight Coverage
+                <h2 className="text-sm font-semibold m-0 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-cyan)' }} />
+                  Keyword coverage
                 </h2>
-                <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Automatic requirement-by-requirement alignment for <strong>{profile.companyName || 'target role'}</strong>.
+                <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Exact keyword overlap between resume text and <strong>{profile.companyName || 'the job description'}</strong>. Not a hiring-quality score.
                 </p>
               </div>
             </div>

@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   CheckSquare,
+  ChevronDown,
   Copy,
   Download,
   Mail,
+  MoreHorizontal,
   Search,
   Square,
   Trash2,
@@ -37,6 +39,9 @@ export function MeetingsArchive({
   const [search, setSearch] = useState('');
   const [detailTab, setDetailTab] = useState<'summary' | 'transcript' | 'email'>('summary');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -94,7 +99,17 @@ export function MeetingsArchive({
                     borderColor: isSelected ? 'var(--border-accent)' : 'var(--border-subtle)',
                   }}
                 >
-                  <div className="text-[13px] font-semibold leading-snug">{mtg.title}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[13px] font-semibold leading-snug truncate">{mtg.title}</div>
+                    {mtg.isSample && (
+                      <span
+                        className="text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
+                        style={{ background: 'rgba(243,201,105,0.14)', color: 'var(--accent-amber)' }}
+                      >
+                        Sample
+                      </span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
                     <span>{new Date(mtg.date).toLocaleDateString()}</span>
                     <span className="font-mono">{formatDuration(mtg.durationSec)}</span>
@@ -120,14 +135,22 @@ export function MeetingsArchive({
                 <div className="flex flex-wrap items-center gap-2">
                   {activeMode && (
                     <span
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-full border"
-                      style={{ color: activeMode.color, borderColor: 'var(--border-subtle)', background: 'var(--bg-input)' }}
+                      className="text-[11px] font-medium px-2 py-0.5 rounded-md"
+                      style={{ color: activeMode.color, background: 'var(--bg-input)' }}
                     >
                       {activeMode.name}
                     </span>
                   )}
-                  <span className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-                    {new Date(active.date).toLocaleString()} · {formatDuration(active.durationSec)}
+                  {active.isSample && (
+                    <span
+                      className="text-[11px] font-medium px-2 py-0.5 rounded-md"
+                      style={{ background: 'rgba(243,201,105,0.14)', color: 'var(--accent-amber)' }}
+                    >
+                      Sample record
+                    </span>
+                  )}
+                  <span className="text-xs font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    {new Date(active.date).toLocaleDateString()} · {formatDuration(active.durationSec)}
                   </span>
                 </div>
                 <h2 className="text-xl font-bold m-0">{active.title}</h2>
@@ -136,40 +159,105 @@ export function MeetingsArchive({
                   {active.participants.join(', ')}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => downloadTextFile(`${active.id}.md`, meetingToMarkdown(active, activeMode), 'text/markdown')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/10"
-                  style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}
-                >
-                  <Download className="w-3.5 h-3.5" /> MD
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadTextFile(`${active.id}.json`, JSON.stringify(active, null, 2), 'application/json')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/10"
-                  style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}
-                >
-                  JSON
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadTextFile(`${active.id}.txt`, meetingToText(active))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/10"
-                  style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)' }}
-                >
-                  TXT
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteMeeting(active.id)}
-                  title="Delete meeting locally"
-                  className="p-1.5 rounded-lg border cursor-pointer hover:bg-rose-500/20 text-rose-400"
-                  style={{ borderColor: 'var(--border-subtle)' }}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+              <div className="flex items-center gap-1.5 shrink-0 relative">
+                {/* Grouped Export Menu */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => { setExportOpen((v) => !v); setMenuOpen(false); setConfirmDelete(false); }}
+                    className="brand-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                  {exportOpen && (
+                    <div
+                      className="absolute right-0 mt-1.5 w-36 rounded-xl border p-1 z-20 shadow-xl"
+                      style={{ background: 'var(--bg-overlay-solid)', borderColor: 'var(--border-strong)' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { downloadTextFile(`${active.id}.md`, meetingToMarkdown(active, activeMode), 'text/markdown'); setExportOpen(false); }}
+                        className="w-full text-left px-3 py-1.5 rounded-lg text-xs hover:bg-white/10 cursor-pointer"
+                      >
+                        Markdown (.md)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { downloadTextFile(`${active.id}.json`, JSON.stringify(active, null, 2), 'application/json'); setExportOpen(false); }}
+                        className="w-full text-left px-3 py-1.5 rounded-lg text-xs hover:bg-white/10 cursor-pointer"
+                      >
+                        JSON (.json)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { downloadTextFile(`${active.id}.txt`, meetingToText(active)); setExportOpen(false); }}
+                        className="w-full text-left px-3 py-1.5 rounded-lg text-xs hover:bg-white/10 cursor-pointer"
+                      >
+                        Plain text (.txt)
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Overflow Menu with Safe Delete Confirmation */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => { setMenuOpen((v) => !v); setExportOpen(false); setConfirmDelete(false); }}
+                    aria-label="More meeting actions"
+                    title="More actions"
+                    className="p-1.5 rounded-lg border cursor-pointer hover:bg-white/10"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+                  {menuOpen && (
+                    <div
+                      className="absolute right-0 mt-1.5 w-48 rounded-xl border p-1.5 z-20 shadow-xl space-y-1"
+                      style={{ background: 'var(--bg-overlay-solid)', borderColor: 'var(--border-strong)' }}
+                    >
+                      {!confirmDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(true)}
+                          className="w-full text-left inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete meeting…
+                        </button>
+                      ) : (
+                        <div className="p-2 space-y-2">
+                          <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                            Remove permanently from localStorage?
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteMeeting(active.id);
+                                setMenuOpen(false);
+                                setConfirmDelete(false);
+                              }}
+                              className="flex-1 py-1 rounded-lg text-[11px] font-semibold bg-rose-500 text-white cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete(false)}
+                              className="flex-1 py-1 rounded-lg text-[11px] border cursor-pointer"
+                              style={{ borderColor: 'var(--border-subtle)' }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </header>
 

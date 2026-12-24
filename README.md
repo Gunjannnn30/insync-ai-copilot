@@ -2,13 +2,13 @@
 
 <img src="public/favicon.svg" width="96" alt="InSync AI Copilot Logo" />
 
-# InSync v2.3 — Transparent AI Meeting Copilot & Bot-Free Note Taker
+# InSync v2.4 — Focused, Bot-Free AI Meeting Copilot
 
 **A polished, bot-free, browser-first AI meeting copilot and interview workspace — with honest preview vs live labeling, true SSE token streaming via a hardened stateless `/api/chat` proxy, Mic STT + Tab Audio level monitor, Mermaid Visual Answers, floating Overlay HUD, PBKDF2-HMAC-SHA256 local profiles, and keyword-based local search.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20App-insync--ai--copilot.vercel.app-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
 [![GitHub Repo](https://img.shields.io/badge/Source-Gunjannnn30%2Finsync--ai--copilot-818CF8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Gunjannnn30/insync-ai-copilot)
-[![Version](https://img.shields.io/badge/Release-v2.3.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
+[![Version](https://img.shields.io/badge/Release-v2.4.0-A78BFA?style=for-the-badge)](https://github.com/Gunjannnn30/insync-ai-copilot/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
@@ -51,12 +51,22 @@
 
 **InSync** is a zero-install, bot-free AI meeting copilot, technical interview workspace, and note taker designed around a calm macOS-style launcher UI:
 
-- **Top Spotlight Window Bar:** Single-row bar with back navigation, centered **`Search or ask anything…`** Spotlight pill (`Ctrl/Cmd + K`), Light/Dark theme switch, profile avatar, and Settings gear.
-- **Explicit Setup & Honest Preview Mode:** Visitors can explore immediately with seeded **`Sample`** meetings and the clearly labeled **`Preview Demo`** simulator (zero fake latency or fabricated `tok/s` metrics), then connect an AI key and/or grant browser audio permissions as separate, clear steps.
-- **`My InSync` Home Launcher:** Dismissible 3-column onboarding guide, ghost **`Detectable` / `Stealth (UI)`** indicator toggle, sky-blue **`Start InSync`** CTA pill, cobalt-beam hero card with direct **`Connect AI Key`** button, lavender **Calendar Sync** card (`.ics` import), and a chronological meeting feed grouped by **`Today`**, **`Yesterday`**, and **`Earlier`**.
-- **Live Studio, Floating HUD & Post-Call Tools:** Real **Mic STT** (Web Speech API), **Tab Audio level monitor** (`getDisplayMedia`), **Screen Snap** vision capture, inline **Mermaid v11 Visual Answers**, draggable **Overlay HUD** with Document PiP pop-out, searchable **Meetings Archive**, follow-up email composer, **Local Keyword Search (TF-Cosine)** with inline source citations, **Role Insight** JD-vs-Resume coverage ring, 9 persona modes, custom overlay buttons, and `/` slash skills.
+- **Top Spotlight Window Bar:** Single-row bar with back navigation, centered **`Search or ask anything…`** pill, Light/Dark theme switch, profile avatar, and Settings gear.
+- **Quiet, Focused Home Screen:** Restrained cobalt hero with one sentence and one primary action (**`Start session`**), compact **`AI connected` / `Preview mode`** and **`Stealth indicator` / `Visible in share`** status pills, local `.ics` Schedule card, dismissible 3-step quick setup checklist (with expandable **`Learn more`**), and a clean chronological meeting feed with **`Sample`** badges.
+- **Live Studio:** Single primary action (**`Start mic`** / **`Stop mic`**), persistent session state pill (**`Idle`**, **`Listening`**, **`Answering`**, **`Paused`**, **`Saved`**), quiet secondary controls (`Tab levels`, `Snap`, `Auto`, `Demo`, `Save`), real audio level bars, honest latency, and explicit **`Simulated`** labels.
+- **Two-Level Overlay HUD:** Starts as a compact, opaque floating launcher inside the InSync page, expands to a narrow panel with viewport clamping, live-synced **Document PiP** answer snapshot window, and clear `"Visible in tab shares"` status.
 
 > **100% Original Work:** InSync is **not** a fork or direct copy of Natively, Cluely, or any other repository. Every file, SVG asset, CSS token, component, and doc was authored cleanly from scratch by **`Gunjannnn30`** under the permissive **MIT License**.
+
+---
+
+## Overlay & Screen-Sharing Behavior (Plain Truth)
+
+| Mode | Where It Lives | Always-on-Top? | Visible in Screen Shares? |
+| :--- | :--- | :--- | :--- |
+| **Browser Overlay HUD** | Inside the InSync web page only (dragged & clamped to viewport; compact launcher → expanded panel) | No — only floats over the InSync page | **Yes.** If you share the InSync tab or browser window, the HUD is part of the page. **`Stealth indicator`** only changes an in-app border. |
+| **Document PiP Pop-out** | Separate Chromium floating window (`documentPictureInPicture`) showing a **read-only, live-synced answer snapshot** (with `Live sync` / `Paused` status) | Yes in Chrome/Edge (browser-managed) | **May appear.** Depends on browser and meeting app. The pop-out itself states this plainly. |
+| **Electron Desktop Wrapper** | Optional separate OS window (`electron/main.cjs`; requires local Electron install) | **Yes** (`setAlwaysOnTop(true, 'floating')`, toggle with `Ctrl/Cmd + Shift + T`) | **Best-effort exclusion** via `setContentProtection(true)`. Depends on OS compositor and meeting client; never guaranteed. |
 
 ---
 
@@ -140,8 +150,8 @@ InSync states its actual security model plainly — no overclaiming:
 - **Request Size Limits:** `MAX_PROMPT_CHARS = 32,000`, `MAX_SYSTEM_CHARS = 16,000`, `MAX_IMAGE_CHARS = 4,800,000` (~3.5 MB base64 image). Oversized payloads return HTTP `413`.
 - **Image MIME Allowlist:** Validates base64 image data URLs against `png | jpeg | jpg | webp | gif` only.
 - **Custom Endpoint SSRF Protection:** Requires `https:`, rejects embedded credentials (`user:pass@`), and blocks `localhost`, `0.0.0.0`, `::1`, `*.local`, `*.internal`, `*.localhost`, and IPv4 private/loopback/link-local/metadata/CGNAT ranges (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, etc.).
-- **Rate Limiting:** Best-effort per-IP sliding window (`20 req / 60s`), returning HTTP `429` with `Retry-After`. *(In-memory `Map` per serverless instance — does not coordinate globally across cold starts/regions.)*
-- **Upstream Timeout & Sanitized Errors:** `AbortController` `25,000 ms` timeout (returns HTTP `504`). Upstream error bodies are truncated and never echo API keys.
+- **Rate Limiting:** Optional distributed rate limiting via Upstash Redis REST (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`), falling back automatically to a per-instance sliding window (`20 req / 60s`, returning HTTP `429` + `Retry-After` and `X-RateLimit-Scope: distributed | instance`).
+- **Upstream Cancellation, Timeout & Sanitized Errors:** `AbortController` `25,000 ms` timeout (HTTP `504`) plus early upstream cancellation when the client disconnects (`req.on('close')`). Upstream error messages are mapped to actionable messages without exposing raw internals or keys.
 - **True SSE Streaming:** Supports upstream streaming for **Google Gemini** (`streamGenerateContent?alt=sse`), **Anthropic Claude**, **OpenAI**, **Groq**, and **Custom OpenAI-compatible** endpoints. Emits normalized events:
   - `data: {"delta":"..."}` as tokens arrive
   - `data: {"done":true,"provider":"...","model":"...","ttftMs":...,"totalMs":...,"estTokens":...,"streamed":true}` on completion
@@ -415,6 +425,7 @@ npx electron electron/main.cjs
 ```
 
 - **Global hide/show hotkey:** `Ctrl/Cmd + Shift + I`
+- **Toggle always-on-top:** `Ctrl/Cmd + Shift + T` (enabled by default via `setAlwaysOnTop(true, 'floating')`)
 - **Security defaults:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`
 - **Screen-share privacy flag:** `mainWindow.setContentProtection(true)` (best-effort; depends on OS compositor and meeting client filtering)
 

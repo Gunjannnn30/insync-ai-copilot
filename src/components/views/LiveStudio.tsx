@@ -96,7 +96,7 @@ export function LiveStudio({
   const [micActive, setMicActive] = useState(false);
   const [tabAudioStream, setTabAudioStream] = useState<MediaStream | null>(null);
   const [simRunning, setSimRunning] = useState(false);
-  const [sttStatus, setSttStatus] = useState<string>('Idle — choose Mic STT, Tab Audio, or Preview Demo');
+  const [sttStatus, setSttStatus] = useState<string>('Ready');
   const [permissionIssue, setPermissionIssue] = useState<{ kind: 'mic' | 'tab' | 'unsupported'; text: string } | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -340,130 +340,153 @@ export function LiveStudio({
     setPromptInput('');
   };
 
-  const sessionModeBadge = isLiveProvider
-    ? micActive
-      ? `${providerLabel} + Mic STT`
-      : `${providerLabel} Ready`
-    : simRunning || hasSimulatedContent
-      ? 'Preview Data'
-      : micActive
-        ? 'Mic Only (No AI Key)'
-        : 'Setup Needed';
+  const _hasSimulated = hasSimulatedContent;
+  void _hasSimulated;
+
+  const sessionState: 'idle' | 'listening' | 'answering' | 'saved' | 'paused' = savedToast
+    ? 'saved'
+    : isGenerating
+      ? 'answering'
+      : micActive || tabAudioStream || simRunning
+        ? 'listening'
+        : transcript.length > 0
+          ? 'paused'
+          : 'idle';
+
+  const stateMeta = {
+    idle: { label: 'Idle', color: 'var(--text-muted)' },
+    listening: { label: simRunning && !micActive && !tabAudioStream ? 'Preview running' : 'Listening', color: simRunning && !micActive && !tabAudioStream ? 'var(--accent-amber)' : 'var(--accent-emerald)' },
+    answering: { label: 'Answering', color: 'var(--accent-cyan)' },
+    paused: { label: 'Paused', color: 'var(--text-secondary)' },
+    saved: { label: 'Saved', color: 'var(--accent-emerald)' },
+  }[sessionState];
 
   return (
     <div className="space-y-4 animate-float-in flex flex-col h-full">
-      {/* Studio Control Bar */}
-      <div className="glass-card rounded-2xl p-3 sm:px-4 sm:py-3 flex flex-col xl:flex-row xl:flex-nowrap xl:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
+      {/* Focused Studio Toolbar — One Primary Action */}
+      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full shrink-0"
+            style={{ background: 'var(--bg-input)', color: stateMeta.color }}
+          >
             <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 ${micActive || tabAudioStream || simRunning ? 'animate-live-dot' : ''}`}
-              style={{
-                background: micActive || tabAudioStream ? 'var(--accent-emerald)' : simRunning ? 'var(--accent-amber)' : 'var(--text-muted)',
-              }}
+              className={`w-1.5 h-1.5 rounded-full ${sessionState === 'listening' || sessionState === 'answering' ? 'animate-live-dot' : ''}`}
+              style={{ background: stateMeta.color }}
             />
-            <input
-              type="text"
-              value={sessionTitle}
-              onChange={(e) => setSessionTitle(e.target.value)}
-              aria-label="Session title"
-              className="bg-transparent text-[13px] font-semibold focus:outline-none border-b border-transparent focus:border-sky-400 px-1 py-0.5 min-w-[160px] sm:w-[210px] truncate"
-              style={{ color: 'var(--text-primary)' }}
-            />
-          </div>
+            {stateMeta.label}
+          </span>
+
+          <input
+            type="text"
+            value={sessionTitle}
+            onChange={(e) => setSessionTitle(e.target.value)}
+            aria-label="Session title"
+            className="bg-transparent text-sm font-semibold focus:outline-none border-b border-transparent focus:border-sky-400 px-1 py-0.5 min-w-[160px] sm:w-[220px] truncate"
+            style={{ color: 'var(--text-primary)' }}
+          />
 
           <select
             value={mode.id}
             onChange={(e) => onSelectMode(e.target.value)}
             aria-label="Active persona mode"
-            className="text-xs font-medium rounded-lg px-2 py-1.5 border cursor-pointer focus:outline-none shrink-0"
-            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            className="text-xs font-medium rounded-lg px-2.5 py-1.5 border cursor-pointer focus:outline-none shrink-0"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             {modes.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({m.badge})
+                {m.name}
               </option>
             ))}
           </select>
 
-          <span className="text-[11px] font-mono px-2 py-1 rounded-lg border shrink-0" style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}>
+          <span className="text-xs font-mono tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
             {formatClock(sessionMs)}
           </span>
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={simRunning ? stopSimulation : runSimulation}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors"
-            style={{
-              background: simRunning ? 'rgba(251,113,133,0.16)' : 'rgba(251,191,36,0.12)',
-              borderColor: simRunning ? 'rgba(251,113,133,0.4)' : 'rgba(251,191,36,0.38)',
-              color: simRunning ? 'var(--accent-rose)' : 'var(--accent-amber)',
-            }}
-          >
-            {simRunning ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            {simRunning ? 'Stop Preview' : 'Preview Demo'}
-          </button>
-
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {/* Primary Action: Start/Stop Mic */}
           <button
             type="button"
             onClick={toggleBrowserMic}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10 whitespace-nowrap"
-            style={{
-              background: micActive ? 'rgba(52,211,153,0.16)' : 'var(--bg-input)',
-              borderColor: micActive ? 'rgba(52,211,153,0.45)' : 'var(--border-strong)',
-              color: micActive ? 'var(--accent-emerald)' : 'var(--text-primary)',
-            }}
+            title="Browser SpeechRecognition (microphone only)"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              micActive
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                : 'start-pill-btn'
+            }`}
           >
             {micActive ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-            {micActive ? 'Stop Mic' : 'Mic STT'}
+            {micActive ? 'Stop mic' : 'Start mic'}
           </button>
 
+          {/* Quiet Secondary Controls */}
           <button
             type="button"
             onClick={() => void toggleTabAudio()}
-            title="Monitor real tab/system audio levels via getDisplayMedia (browser API does not transcribe tab audio natively)"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10 whitespace-nowrap"
+            title="Measures live tab/system audio levels only (does not transcribe tab audio)"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
             style={{
-              background: tabAudioStream ? 'rgba(56,189,248,0.16)' : 'var(--bg-input)',
-              borderColor: tabAudioStream ? 'rgba(56,189,248,0.45)' : 'var(--border-strong)',
-              color: tabAudioStream ? 'var(--accent-cyan)' : 'var(--text-primary)',
+              background: tabAudioStream ? 'var(--bg-active)' : 'transparent',
+              borderColor: 'var(--border-subtle)',
+              color: tabAudioStream ? 'var(--accent-cyan)' : 'var(--text-secondary)',
             }}
           >
             {tabAudioStream ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            {tabAudioStream ? 'Stop Tab' : 'Tab Audio'}
+            {tabAudioStream ? 'Stop levels' : 'Tab levels'}
           </button>
 
           <button
             type="button"
             onClick={onCaptureScreen}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10 whitespace-nowrap"
-            style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: 'var(--accent-cyan)' }}
+            title="Capture screen frame for vision questions"
+            aria-label="Capture screen snapshot"
+            className="p-1.5 rounded-lg border cursor-pointer hover:bg-white/8"
+            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             <Camera className="w-3.5 h-3.5" />
-            Snap
           </button>
 
           <button
             type="button"
             onClick={onToggleAutoAnswer}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors whitespace-nowrap"
+            title="Automatically answer questions detected in transcript"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
             style={{
-              background: settings.autoAnswer ? 'var(--bg-active)' : 'var(--bg-input)',
-              borderColor: settings.autoAnswer ? 'var(--border-accent)' : 'var(--border-subtle)',
+              background: settings.autoAnswer ? 'var(--bg-active)' : 'transparent',
+              borderColor: 'var(--border-subtle)',
               color: settings.autoAnswer ? 'var(--accent-cyan)' : 'var(--text-muted)',
             }}
           >
             <Radio className="w-3.5 h-3.5" />
-            Auto {settings.autoAnswer ? 'On' : 'Off'}
+            Auto
+          </button>
+
+          <button
+            type="button"
+            onClick={simRunning ? stopSimulation : runSimulation}
+            title="Run simulated conversation preview"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
+            style={{
+              borderColor: simRunning ? 'rgba(251,113,133,0.4)' : 'var(--border-subtle)',
+              color: simRunning ? 'var(--accent-rose)' : 'var(--accent-amber)',
+            }}
+          >
+            {simRunning ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
+            {simRunning ? 'Stop' : 'Demo'}
           </button>
 
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/10 whitespace-nowrap"
-            style={{ background: 'var(--bg-input)', borderColor: 'var(--border-strong)', color: savedToast ? 'var(--accent-emerald)' : 'var(--text-primary)' }}
+            title="Save session to browser localStorage"
+            aria-label="Save session"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: savedToast ? 'var(--accent-emerald)' : 'var(--text-secondary)',
+            }}
           >
             {savedToast ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
             {savedToast ? 'Saved' : 'Save'}
@@ -471,100 +494,53 @@ export function LiveStudio({
         </div>
       </div>
 
-      {/* Explicit Separate Setup Steps Strip (only when not fully configured) */}
-      {(!isLiveProvider || !micActive) && (
-        <div
-          className="rounded-2xl px-4 py-2.5 border flex flex-wrap items-center justify-between gap-2 text-xs"
-          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-[11px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Setup
-            </span>
-            <button
-              type="button"
-              onClick={onOpenProviders}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer transition-colors hover:bg-white/10"
-              style={{
-                borderColor: isLiveProvider ? 'rgba(52,211,153,0.4)' : 'rgba(251,191,36,0.4)',
-                color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)',
-              }}
-            >
-              {isLiveProvider ? <CheckCircle2 className="w-3 h-3" /> : <span className="font-mono text-[10px]">1.</span>}
-              {isLiveProvider ? `AI Connected (${providerLabel})` : 'Connect an AI key'}
-            </button>
-            <button
-              type="button"
-              onClick={toggleBrowserMic}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer transition-colors hover:bg-white/10"
-              style={{
-                borderColor: micActive ? 'rgba(52,211,153,0.4)' : 'var(--border-strong)',
-                color: micActive ? 'var(--accent-emerald)' : 'var(--text-secondary)',
-              }}
-            >
-              {micActive ? <CheckCircle2 className="w-3 h-3" /> : <span className="font-mono text-[10px]">2.</span>}
-              {micActive ? 'Mic STT active' : 'Start mic capture'}
-            </button>
-          </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full border" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
-            Status: {sessionModeBadge}
-          </span>
-        </div>
-      )}
-
-      {/* Dual-Channel Audio Monitor & Honest Metrics Strip */}
-      <div className="glass-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-4">
+      {/* Quiet Audio & Provider Strip */}
+      <div className="px-4 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-4" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
         <div className="flex flex-wrap items-center gap-5">
           <AudioVisualizer
             active={Boolean(tabAudioStream) || simRunning}
-            label={tabAudioStream ? 'Tab Audio (Live)' : simRunning ? 'System (Simulated)' : 'Tab Audio'}
+            label={tabAudioStream ? 'Tab levels' : simRunning ? 'System (sim)' : 'Tab levels'}
             color="#38BDF8"
             externalStream={tabAudioStream}
             simulated={simRunning && !tabAudioStream}
           />
           <AudioVisualizer
             active={micActive || simRunning}
-            label={micActive ? 'Mic (Live)' : simRunning ? 'Mic (Simulated)' : 'Microphone'}
+            label={micActive ? 'Mic' : simRunning ? 'Mic (sim)' : 'Mic'}
             color="#34D399"
             useRealMic={micActive}
             simulated={simRunning && !micActive}
           />
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-xs hidden md:inline" style={{ color: 'var(--text-muted)' }}>
             {sttStatus}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+
+        <div className="flex items-center gap-3 text-xs">
           {settings.showLatencyTrace && lastLiveLatency && (
-            <div className="flex items-center gap-3 text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
+            <div className="flex items-center gap-2.5 font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
               {lastLiveLatency.streamed && lastLiveLatency.ttftMs !== undefined ? (
                 <span className="inline-flex items-center gap-1" style={{ color: 'var(--accent-emerald)' }}>
                   <Zap className="w-3 h-3" />
-                  TTFT {lastLiveLatency.ttftMs}ms
+                  {lastLiveLatency.ttftMs}ms TTFT
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1" style={{ color: 'var(--accent-cyan)' }}>
                   <Zap className="w-3 h-3" />
-                  Response {lastLiveLatency.totalMs}ms
+                  {lastLiveLatency.totalMs}ms
                 </span>
               )}
-              <span>Search {lastLiveLatency.routingMs}ms</span>
-              {lastLiveLatency.tokensPerSec !== undefined && (
-                <span className="hidden sm:inline">{lastLiveLatency.tokensPerSec} tok/s</span>
-              )}
+              <span style={{ color: 'var(--text-muted)' }}>Search {lastLiveLatency.routingMs}ms</span>
             </div>
           )}
           <button
             type="button"
             onClick={onOpenProviders}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition-colors hover:bg-white/10"
-            style={{
-              background: isLiveProvider ? 'rgba(52,211,153,0.12)' : 'rgba(251,191,36,0.12)',
-              borderColor: isLiveProvider ? 'rgba(52,211,153,0.35)' : 'rgba(251,191,36,0.38)',
-              color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)',
-            }}
+            className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:underline"
+            style={{ color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
           >
-            <Cpu className="w-3 h-3" />
-            {isLiveProvider ? `${providerLabel} Live` : 'Preview · Add AI Key'}
+            <Cpu className="w-3.5 h-3.5" />
+            {isLiveProvider ? providerLabel : 'Connect AI key'}
           </button>
         </div>
       </div>
