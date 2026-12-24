@@ -19,10 +19,13 @@ interface HomeLauncherProps {
   activeMode: PersonaMode;
   onToggleStealth: () => void;
   onStartLive: (modeId?: string, title?: string) => void;
+  onChooseCapture?: () => void;
   onOpenMeeting: (id: string) => void;
   onOpenCalendar: () => void;
   onOpenSettings: (tab?: SettingsTab) => void;
   onToggleOverlay: () => void;
+  onOpenFloatingOverlay?: () => void;
+  floatingWindowOpen?: boolean;
   onRefresh: () => void;
   isLiveProvider?: boolean;
   isGuest?: boolean;
@@ -57,10 +60,13 @@ export function HomeLauncher({
   activeMode,
   onToggleStealth,
   onStartLive,
+  onChooseCapture,
   onOpenMeeting,
   onOpenCalendar,
   onOpenSettings,
   onToggleOverlay,
+  onOpenFloatingOverlay,
+  floatingWindowOpen = false,
   onRefresh,
   isLiveProvider = false,
   isGuest = false,
@@ -88,7 +94,7 @@ export function HomeLauncher({
     <div className="animate-float-in">
       {/* Focused Upper Deck */}
       <section
-        className="border-b px-5 sm:px-10 pt-8 pb-10"
+        className="border-b px-4 sm:px-10 pt-6 sm:pt-8 pb-8 sm:pb-10"
         style={{ background: 'var(--bg-header)', borderColor: 'var(--border-subtle)' }}
       >
         <div className="max-w-[1060px] mx-auto space-y-7">
@@ -150,11 +156,27 @@ export function HomeLauncher({
               <button
                 type="button"
                 onClick={onToggleOverlay}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/8 transition-colors"
-                style={{ background: 'transparent', borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+                title="In-page panel (visible inside this browser tab only)"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/8 transition-colors"
+                style={{ background: 'transparent', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
               >
-                Overlay
+                In-page panel
               </button>
+              {onOpenFloatingOverlay && (
+                <button
+                  type="button"
+                  onClick={onOpenFloatingOverlay}
+                  title="Open separate Chromium PiP (or Electron) floating window beside other apps"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer hover:bg-white/8 transition-colors"
+                  style={{
+                    background: floatingWindowOpen ? 'rgba(52,211,153,0.12)' : 'transparent',
+                    borderColor: floatingWindowOpen ? 'rgba(52,211,153,0.35)' : 'var(--border-strong)',
+                    color: floatingWindowOpen ? 'var(--accent-emerald)' : 'var(--text-primary)',
+                  }}
+                >
+                  {floatingWindowOpen ? 'Floating open' : 'Open floating overlay'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onStartLive(activeMode.id)}
@@ -169,7 +191,7 @@ export function HomeLauncher({
           {/* Quiet Dual Hero */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Primary Spotlight Card — One Sentence, One Action */}
-            <div className="lg:col-span-8 hero-cobalt-banner rounded-2xl p-8 sm:p-10 min-h-[196px] flex flex-col items-start justify-center relative overflow-hidden">
+            <div className="lg:col-span-8 hero-cobalt-banner rounded-2xl p-6 sm:p-10 min-h-[188px] flex flex-col items-start justify-center relative overflow-hidden">
               <h2 className="text-2xl sm:text-[28px] font-semibold tracking-tight m-0 text-white">
                 Ready for your next call.
               </h2>
@@ -241,7 +263,7 @@ export function HomeLauncher({
       </section>
 
       {/* Lower Meeting Archive Feed */}
-      <section className="px-5 sm:px-10 py-8 pb-16">
+      <section className="px-4 sm:px-10 py-7 pb-24">
         <div className="max-w-[1060px] mx-auto space-y-6">
           {/* Dismissible 3-Step First-Run Checklist */}
           {showChecklist && (
@@ -263,7 +285,7 @@ export function HomeLauncher({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onStartLive(activeMode.id)}
+                    onClick={() => (onChooseCapture ? onChooseCapture() : onStartLive(activeMode.id))}
                     className="inline-flex items-center gap-1.5 cursor-pointer hover:underline"
                     style={{ color: 'var(--text-secondary)' }}
                   >

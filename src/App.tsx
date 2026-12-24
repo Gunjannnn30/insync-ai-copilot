@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ExternalLink,
   Moon,
   Search,
   Settings,
+  Square,
   Sun,
 } from 'lucide-react';
 import type {
@@ -30,14 +32,28 @@ import { clearAppState, loadAppState, saveAppState } from './lib/storage';
 import {
   fetchServerCapabilities,
   generateCopilotAnswer,
+  isQuestionForUser,
   resolveEffectiveProvider,
   type ServerCapabilities,
 } from './lib/ai';
+import {
+  clearLiveSession,
+  createOverlayChannel,
+  getDesktopBridge,
+  isDocumentPipSupported,
+  loadLiveSession,
+  mountInteractivePipWindow,
+  saveLiveSession,
+  type OverlayStatusLabel,
+  type OverlaySyncSnapshot,
+} from './lib/floatingOverlay';
+import { useAudioCapture } from './hooks/useAudioCapture';
 import { AuthView } from './components/AuthView';
 import { HomeLauncher } from './components/HomeLauncher';
 import { SettingsModal } from './components/SettingsModal';
 import { CalendarModal } from './components/CalendarModal';
 import { OverlayHUD } from './components/OverlayHUD';
+import { OverlayWindowView } from './components/OverlayWindowView';
 import { CommandPalette } from './components/CommandPalette';
 import { LiveStudio } from './components/views/LiveStudio';
 import { MeetingsArchive } from './components/views/MeetingsArchive';
@@ -62,6 +78,11 @@ function resolveInitialRoute(): AppRoute {
 }
 
 export function App() {
+  const isOverlayWindow =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('overlayWindow') === '1';
+
+  const initialSavedSession = useRef(loadLiveSession());
   const [account, setAccount] = useState<UserAccount | null>(resolveInitialAccount);
   const [state, setState] = useState<AppState>(() => {
     const acc = resolveInitialAccount();
@@ -74,7 +95,7 @@ export function App() {
 
   const [serverCaps, setServerCaps] = useState<ServerCapabilities | null>(null);
   const [route, setRoute] = useState<AppRoute>(resolveInitialRoute);
-  const [activeModeId, setActiveModeId] = useState<string>('system-design');
+  const [activeModeId, setActiveModeId] = useState<string>(() => initialSavedSession.current?.activeModeId ?? 'system-design');
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(() => state.meetings[0]?.id ?? null);
 
   // Modals
@@ -86,26 +107,32 @@ export function App() {
   });
   const [calendarOpen, setCalendarOpen] = useState(false);
 
-  // Live Studio state
-  const [sessionActive, setSessionActive] = useState(() => new URLSearchParams(window.location.search).get('sample') === '1');
-  const [sessionTitle, setSessionTitle] = useState('Senior System Design — Live Session');
-  const [sessionMs, setSessionMs] = useState(() => (new URLSearchParams(window.location.search).get('sample') === '1' ? 147000 : 0));
+  // Live Studio state (restored from sessionStorage across main-tab reload)
+  const isSampleParam = new URLSearchParams(window.location.search).get('sample') === '1';
+  const [sessionActive, setSessionActive] = useState(() => isSampleParam || Boolean(initialSavedSession.current?.sessionActive));
+  const [sessionTitle, setSessionTitle] = useState(() => initialSavedSession.current?.sessionTitle || 'Senior System Design — Live Session');
+  const [sessionMs, setSessionMs] = useState(() => (isSampleParam ? 147000 : initialSavedSession.current?.sessionMs ?? 0));
   const [transcript, setTranscript] = useState<TranscriptEntry[]>(() => {
-    if (new URLSearchParams(window.location.search).get('sample') === '1') {
-      return state.meetings[0]?.transcript ?? [];
-    }
-    return [];
+    if (isSampleParam) return state.meetings[0]?.transcript ?? [];
+    return initialSavedSession.current?.transcript ?? [];
   });
   const [copilotMessages, setCopilotMessages] = useState<CopilotMessage[]>(() => {
-    if (new URLSearchParams(window.location.search).get('sample') === '1') {
-      return state.meetings[0]?.copilotHistory ?? [];
-    }
-    return [];
+    if (isSampleParam) return state.meetings[0]?.copilotHistory ?? [];
+    return initialSavedSession.current?.copilotMessages ?? [];
   });
-  const [notepad, setNotepad] = useState('');
+  const [notepad, setNotepad] = useState(() => initialSavedSession.current?.notepad ?? '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [screenPreviewUrl, setScreenPreviewUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [focusCaptureSignal, setFocusCaptureSignal] = useState(0);
+
+  // Cross-window floating overlay state (Chromium Document PiP or Electron separate window)
+  const [floatingWindowOpen, setFloatingWindowOpen] = useState(false);
+  const [floatingStatusNote, setFloatingStatusNote] = useState<string | null>(null);
+  const pipControllerRef = useRef<{ win: Window; update: (s: OverlaySyncSnapshot) => void; destroy: () => void } | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const askRef = useRef<(prompt: string, label?: string, screenshot?: boolean, autoTriggered?: boolean) => Promise<void>>(async () => {});
+  const snapshotRef = useRef<OverlaySyncSnapshot | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -153,7 +180,49 @@ export function App() {
     showToast(`Welcome, ${acc.name.split(' ')[0]}!`);
   };
 
+  // Centralized audio capture controller (no auto-mic request on mount)
+  const capture = useAudioCapture({
+    language: 'en-US',
+    onFinalTranscript: (spoken) => {
+      const questionDetected = isQuestionForUser(spoken);
+      setTranscript((prev) => [
+        ...prev,
+        {
+          id: `mic-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          channel: 'mic',
+          speaker: state.settings.userName || 'You',
+          text: spoken,
+          timestamp: sessionMs,
+          isQuestion: questionDetected,
+          isSimulated: false,
+        },
+      ]);
+      if (state.settings.autoAnswer && questionDetected) {
+        void askRef.current(spoken, 'Mic Auto Answer', false, true);
+      }
+    },
+    onSessionStarted: () => setSessionActive(true),
+  });
+
+  // Persist active session in sessionStorage so reloading the main tab keeps context + overlay reconnect
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    if (!sessionActive && transcript.length === 0 && copilotMessages.length === 0 && !notepad) return;
+    saveLiveSession({
+      sessionTitle,
+      activeModeId,
+      sessionActive,
+      sessionMs,
+      transcript,
+      copilotMessages,
+      notepad,
+      savedAt: Date.now(),
+    });
+  }, [isOverlayWindow, sessionTitle, activeModeId, sessionActive, sessionMs, transcript, copilotMessages, notepad]);
+
   const handleSignOut = () => {
+    capture.stopAll();
+    clearLiveSession();
     signOutAccount();
     setAccount(null);
     setSessionActive(false);
@@ -263,6 +332,8 @@ export function App() {
                 latency: result.latency,
                 citations: result.citations,
                 isSimulated: result.isSimulated,
+                errorMessage: result.errorMessage,
+                retryPrompt: result.errorMessage ? prompt : undefined,
                 streaming: false,
               }
             : m
@@ -302,11 +373,160 @@ export function App() {
     [activeMode, isGenerating, screenPreviewUrl, serverCaps, sessionMs, state.files, state.meetings, state.profile, state.settings.answerLength, state.settings.providers, state.settings.responseLanguage, transcript]
   );
 
+  useEffect(() => {
+    askRef.current = handleAsk;
+  }, [handleAsk]);
+
+  // Build normalized sync snapshot for Document PiP & Electron separate overlay window
+  const latestAssistant = [...copilotMessages].reverse().find((m) => m.role === 'assistant');
+  const overlayStatus: OverlayStatusLabel = isGenerating
+    ? 'Answering'
+    : capture.micMuted
+      ? 'Muted'
+      : capture.micActive || capture.tabActive
+        ? 'Listening'
+        : sessionActive
+          ? 'Session active'
+          : transcript.length > 0
+            ? 'Paused'
+            : 'Idle';
+  const snapshot: OverlaySyncSnapshot = {
+    sessionId: sessionTitle,
+    sessionActive,
+    sessionMs,
+    status: overlayStatus,
+    modeName: activeMode.name,
+    modeBadge: activeMode.badge,
+    providerLabel: effectiveProvider.label,
+    isLiveProvider: effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey,
+    micState: capture.micState,
+    micActive: capture.micActive,
+    micMuted: capture.micMuted,
+    tabActive: capture.tabActive,
+    answerText: latestAssistant?.content ?? '',
+    answerIsSimulated: Boolean(latestAssistant?.isSimulated || latestAssistant?.latency?.isSimulated),
+    answerLatencyLabel: latestAssistant?.latency && !latestAssistant.latency.isSimulated
+      ? latestAssistant.latency.streamed && typeof latestAssistant.latency.ttftMs === 'number'
+        ? `${latestAssistant.latency.ttftMs}ms TTFT`
+        : `${latestAssistant.latency.totalMs}ms`
+      : '',
+    answerCitations: latestAssistant?.citations?.map((c) => c.title) ?? [],
+    answerError: latestAssistant?.errorMessage ?? null,
+    isGenerating,
+    theme: state.settings.theme,
+    updatedAt: Date.now(),
+  };
+  snapshotRef.current = snapshot;
+
+  // Broadcast live snapshot & handle commands from Electron's separate overlay window
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    const ch = createOverlayChannel();
+    channelRef.current = ch;
+    if (!ch) return;
+    ch.onmessage = (evt) => {
+      const data = evt.data as { type?: string; action?: string; prompt?: string; label?: string };
+      if (data?.type === 'request-snapshot' && snapshotRef.current) {
+        ch.postMessage({ type: 'snapshot', snapshot: snapshotRef.current });
+      } else if (data?.type === 'command') {
+        if (data.action === 'ask' && data.prompt) void askRef.current(data.prompt, data.label || 'Overlay');
+        else if (data.action === 'toggle-mic') void capture.toggleMic();
+        else if (data.action === 'toggle-mute') capture.toggleMicMute();
+        else if (data.action === 'snap') void handleCaptureScreen();
+        else if (data.action === 'stop-all') { capture.stopAll(); setSessionActive(false); }
+      }
+    };
+    return () => {
+      ch.close();
+      channelRef.current = null;
+    };
+  }, [isOverlayWindow, capture, handleCaptureScreen]);
+
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    channelRef.current?.postMessage({ type: 'snapshot', snapshot });
+    pipControllerRef.current?.update(snapshot);
+  }, [isOverlayWindow, snapshot]);
+
+  // Clean up PiP window if main tab unmounts
+  useEffect(() => {
+    return () => {
+      pipControllerRef.current?.destroy();
+      pipControllerRef.current = null;
+    };
+  }, []);
+
+  const handleOpenFloatingOverlay = useCallback(async () => {
+    // 1) Inside Electron desktop wrapper: toggle the real separate always-on-top BrowserWindow
+    const bridge = getDesktopBridge();
+    if (bridge?.toggleOverlay) {
+      const open = await bridge.toggleOverlay();
+      setFloatingWindowOpen(open);
+      setFloatingStatusNote(open ? 'Separate desktop overlay open (best-effort content protection).' : null);
+      showToast(open ? 'Desktop overlay window opened.' : 'Desktop overlay hidden.');
+      return;
+    }
+
+    // 2) Focus/close existing Document PiP window cleanly
+    if (pipControllerRef.current && !pipControllerRef.current.win.closed) {
+      pipControllerRef.current.win.focus();
+      setFloatingStatusNote('Floating overlay is already open beside your browser.');
+      return;
+    }
+
+    // 3) Chromium Document Picture-in-Picture (interactive separate window beside other apps)
+    if (!isDocumentPipSupported()) {
+      const msg = 'Cross-window floating overlay requires Chrome/Edge Document PiP (or the Electron desktop app). Falling back to the in-page panel.';
+      setFloatingStatusNote(msg);
+      setState((prev) => ({ ...prev, settings: { ...prev.settings, overlayVisible: true } }));
+      showToast('Floating PiP unavailable — opened in-page panel.');
+      return;
+    }
+
+    try {
+      const pipApi = (window as unknown as {
+        documentPictureInPicture: { requestWindow: (o: { width: number; height: number }) => Promise<Window> };
+      }).documentPictureInPicture;
+      const pipWin = await pipApi.requestWindow({ width: 390, height: 480 });
+      const mounted = mountInteractivePipWindow(pipWin, snapshotRef.current!, {
+        onAsk: (p, lbl) => void askRef.current(p, lbl),
+        onToggleMic: () => void capture.toggleMic(),
+        onToggleMute: () => capture.toggleMicMute(),
+        onSnap: () => void handleCaptureScreen(),
+        onStopAll: () => { capture.stopAll(); setSessionActive(false); showToast('All capture stopped.'); },
+        onClose: () => {
+          pipControllerRef.current?.destroy();
+          pipControllerRef.current = null;
+          setFloatingWindowOpen(false);
+        },
+      });
+      pipWin.addEventListener('pagehide', () => {
+        pipControllerRef.current?.destroy();
+        pipControllerRef.current = null;
+        setFloatingWindowOpen(false);
+      });
+      pipControllerRef.current = { win: pipWin, update: mounted.update, destroy: mounted.destroy };
+      setFloatingWindowOpen(true);
+      setFloatingStatusNote('Floating overlay open · Visible in full-screen shares.');
+      showToast('Floating overlay window opened.');
+    } catch {
+      const msg = 'Floating window was blocked or dismissed. Try clicking "Open floating overlay" again, or use the in-page panel.';
+      setFloatingStatusNote(msg);
+      showToast('Could not open floating overlay window.');
+    }
+  }, [capture, handleCaptureScreen, showToast]);
+
   const handleStartLive = (modeId?: string, title?: string) => {
     if (modeId) setActiveModeId(modeId);
     if (title) setSessionTitle(title);
     setSessionActive(true);
     setRoute('studio');
+  };
+
+  const handleChooseCapture = () => {
+    setSessionActive(false);
+    setRoute('studio');
+    setFocusCaptureSignal((n) => n + 1);
   };
 
   const handleSaveMeeting = () => {
@@ -337,6 +557,11 @@ export function App() {
     showToast('Saved to browser localStorage.');
   };
 
+  // Dedicated standalone overlay window route for Electron
+  if (isOverlayWindow) {
+    return <OverlayWindowView />;
+  }
+
   // Show Authentication Screen if signed out
   if (!account) {
     return <AuthView onAuthenticated={handleAuthenticated} />;
@@ -346,11 +571,11 @@ export function App() {
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-canvas)', color: 'var(--text-primary)' }}>
       {/* Sleek macOS-style Top Window Bar (matches original Natively layout) */}
       <header
-        className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b flex items-center justify-between gap-4 backdrop-blur-xl"
+        className="sticky top-0 z-30 h-14 px-3 sm:px-6 border-b flex items-center justify-between gap-2 sm:gap-4 backdrop-blur-xl"
         style={{ background: 'var(--bg-header)', borderColor: 'var(--border-subtle)' }}
       >
         {/* Left: Back Navigation */}
-        <div className="flex items-center gap-2 min-w-[76px]">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             disabled={route === 'home'}
@@ -362,14 +587,27 @@ export function App() {
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          {sessionActive && route !== 'studio' && (
+          {(capture.micActive || capture.tabActive) && (
+            <button
+              type="button"
+              onClick={() => { capture.stopAll(); setSessionActive(false); showToast('All capture stopped.'); }}
+              title="Stop all active audio capture"
+              aria-label="Stop all audio capture"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/35 cursor-pointer hover:bg-rose-500/25"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-live-dot" />
+              <span className="hidden sm:inline">{capture.micMuted ? 'Muted' : 'Recording'}</span>
+              <Square className="w-2.5 h-2.5 fill-current" />
+            </button>
+          )}
+          {sessionActive && !capture.micActive && !capture.tabActive && route !== 'studio' && (
             <button
               type="button"
               onClick={() => setRoute('studio')}
               className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/30 cursor-pointer"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-live-dot" />
-              Live
+              Active
             </button>
           )}
         </div>
@@ -378,7 +616,7 @@ export function App() {
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="flex-1 max-w-[440px] flex items-center gap-2.5 px-4 py-2 rounded-full border text-[13px] cursor-pointer transition-colors hover:bg-white/[0.08]"
+          className="flex-1 min-w-0 max-w-[440px] flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full border text-[13px] cursor-pointer transition-colors hover:bg-white/[0.08]"
           style={{
             background: 'var(--bg-input)',
             borderColor: 'var(--border-subtle)',
@@ -390,8 +628,22 @@ export function App() {
           <span className="kbd-pill hidden sm:inline-flex">Ctrl+K</span>
         </button>
 
-        {/* Right: Theme + Account Avatar + Settings Gear */}
-        <div className="flex items-center gap-1.5 min-w-[76px] justify-end">
+        {/* Right: Floating Overlay + Theme + Account Avatar + Settings Gear */}
+        <div className="flex items-center gap-1 shrink-0 justify-end">
+          <button
+            type="button"
+            onClick={() => void handleOpenFloatingOverlay()}
+            title={floatingWindowOpen ? 'Floating overlay open' : 'Open floating overlay beside another app'}
+            aria-label="Open floating overlay"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer hover:bg-white/10 transition-colors"
+            style={{
+              borderColor: floatingWindowOpen ? 'rgba(52,211,153,0.4)' : 'var(--border-strong)',
+              color: floatingWindowOpen ? 'var(--accent-emerald)' : 'var(--text-primary)',
+            }}
+          >
+            <ExternalLink className="w-3 h-3" />
+            {floatingWindowOpen ? 'Floating' : 'Float'}
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -455,6 +707,7 @@ export function App() {
               );
             }}
             onStartLive={handleStartLive}
+            onChooseCapture={handleChooseCapture}
             onOpenMeeting={(id) => {
               setSelectedMeetingId(id);
               setRoute('meeting-detail');
@@ -462,6 +715,8 @@ export function App() {
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenSettings={handleOpenSettings}
             onToggleOverlay={handleToggleOverlay}
+            onOpenFloatingOverlay={() => void handleOpenFloatingOverlay()}
+            floatingWindowOpen={floatingWindowOpen}
             onRefresh={() => {
               setState(loadAppState(account.id, account.name));
               showToast('Browser localStorage data refreshed.');
@@ -503,6 +758,10 @@ export function App() {
               providerLabel={effectiveProvider.label}
               isLiveProvider={effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey}
               onOpenProviders={() => handleOpenSettings('providers')}
+              focusCaptureSignal={focusCaptureSignal}
+              capture={capture}
+              onOpenFloatingOverlay={() => void handleOpenFloatingOverlay()}
+              floatingWindowOpen={floatingWindowOpen}
             />
           </div>
         )}
@@ -555,6 +814,10 @@ export function App() {
         providerLabel={effectiveProvider.label}
         isLiveProvider={effectiveProvider.id !== 'simulation' && effectiveProvider.hasKey}
         onOpenProviders={() => handleOpenSettings('providers')}
+        preferLeftDock={route === 'studio'}
+        floatingWindowOpen={floatingWindowOpen}
+        floatingStatusNote={floatingStatusNote}
+        onOpenFloatingOverlay={() => void handleOpenFloatingOverlay()}
       />
 
       {/* Spotlight Command Palette */}
@@ -622,9 +885,12 @@ export function App() {
         onDeleteSkill={(id) => setState((prev) => ({ ...prev, skills: prev.skills.filter((s) => s.id !== id) }))}
         onOpenMeeting={(id) => { setSelectedMeetingId(id); setRoute('meeting-detail'); }}
         onResetAll={() => {
+          capture.stopAll();
+          clearLiveSession();
           setState(clearAppState(account.id, account.name));
           setTranscript([]);
           setCopilotMessages([]);
+          setSessionActive(false);
           showToast('API keys removed and local workspace reset.');
         }}
       />

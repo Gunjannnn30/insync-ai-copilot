@@ -2,6 +2,7 @@ import type { AppState } from '../types';
 import { createInitialState } from '../data/seed';
 
 const LEGACY_KEY = 'insync_workspace_v1';
+const SEEDED_SAMPLE_IDS = new Set(['mtg-1', 'mtg-2', 'mtg-3']);
 
 function storageKey(userId?: string): string {
   return userId ? `insync_vault_${userId}` : LEGACY_KEY;
@@ -14,9 +15,16 @@ export function loadAppState(userId?: string, userName?: string): AppState {
     if (userName) defaults.settings.userName = userName;
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<AppState>;
+    const migratedMeetings = (parsed.meetings ?? defaults.meetings).map((m) => {
+      if (m.isSample === undefined && SEEDED_SAMPLE_IDS.has(m.id)) {
+        return { ...m, isSample: true };
+      }
+      return m;
+    });
     return {
       ...defaults,
       ...parsed,
+      meetings: migratedMeetings,
       calendar: parsed.calendar ?? defaults.calendar,
       settings: {
         ...defaults.settings,

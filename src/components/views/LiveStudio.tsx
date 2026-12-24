@@ -6,11 +6,13 @@ import {
   CheckCircle2,
   Copy,
   Cpu,
+  ExternalLink,
   FileText,
   Mic,
   MicOff,
   Play,
   Radio,
+  RotateCcw,
   Save,
   Send,
   Sparkles,
@@ -28,6 +30,7 @@ import type {
   SlashSkill,
   TranscriptEntry,
 } from '../../types';
+import type { useAudioCapture } from '../../hooks/useAudioCapture';
 import { LIVE_SIMULATION_SCENARIOS } from '../../data/seed';
 import { isQuestionForUser } from '../../lib/ai';
 import { formatClock } from '../../lib/export';
@@ -61,10 +64,33 @@ interface LiveStudioProps {
   providerLabel: string;
   isLiveProvider: boolean;
   onOpenProviders: () => void;
+  focusCaptureSignal?: number;
+  capture: ReturnType<typeof useAudioCapture>;
+  onOpenFloatingOverlay?: () => void;
+  floatingWindowOpen?: boolean;
+}
+
+function getConcisePreview(content: string): { shortText: string; isLong: boolean; hasDiagram: boolean } {
+  const hasDiagram = /```mermaid/i.test(content);
+  const withoutBlocks = content.replace(/```[\s\S]*?```/g, '').trim();
+  const isLong = hasDiagram || content.length > 360 || withoutBlocks.length > 260;
+  if (!isLong) return { shortText: content, isLong: false, hasDiagram };
+  const firstLines = withoutBlocks
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .join('\n');
+  const trimmed = firstLines.length > 240 ? `${firstLines.slice(0, 240).trim()}…` : firstLines;
+  return {
+    shortText: trimmed || 'Answer ready — expand to view details.',
+    isLong: true,
+    hasDiagram,
+  };
 }
 
 export function LiveStudio({
-  sessionActive: _sessionActive,
+  sessionActive,
   setSessionActive,
   sessionTitle,
   setSessionTitle,
@@ -90,21 +116,55 @@ export function LiveStudio({
   providerLabel,
   isLiveProvider,
   onOpenProviders,
+  focusCaptureSignal = 0,
+  capture,
+  onOpenFloatingOverlay,
+  floatingWindowOpen = false,
 }: LiveStudioProps) {
   const [promptInput, setPromptInput] = useState('');
   const [rightTab, setRightTab] = useState<'copilot' | 'notepad'>('copilot');
-  const [micActive, setMicActive] = useState(false);
-  const [tabAudioStream, setTabAudioStream] = useState<MediaStream | null>(null);
   const [simRunning, setSimRunning] = useState(false);
-  const [sttStatus, setSttStatus] = useState<string>('Ready');
-  const [permissionIssue, setPermissionIssue] = useState<{ kind: 'mic' | 'tab' | 'unsupported'; text: string } | null>(null);
+  const [simStatus, setSimStatus] = useState<string>('');
   const [savedToast, setSavedToast] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [expandedMsgIds, setExpandedMsgIds] = useState<Record<string, boolean>>({});
+  const [highlightCapture, setHighlightCapture] = useState(false);
+  const captureBarRef = useRef<HTMLDivElement | null>(null);
+
+  const micActive = capture.micActive;
+  const tabAudioStream = capture.tabStream;
+  const permissionIssue = capture.issue;
+
+  const micStateLabel: Record<typeof capture.micState, string> = {
+    idle: 'Mic ready',
+    requesting: 'Requesting mic permission…',
+    listening: 'Mic listening (browser SpeechRecognition)',
+    muted: 'Mic muted (stream paused)',
+    denied: 'Mic permission denied',
+    'no-device': 'No microphone detected',
+    unsupported: 'SpeechRecognition unavailable',
+    error: 'Mic error — retry',
+  };
+  const sttStatus = simRunning
+    ? simStatus
+    : capture.tabActive && !micActive
+      ? capture.tabMuted
+        ? 'Tab audio muted (levels paused)'
+        : 'Tab audio levels active (no tab transcription in browser)'
+      : micStateLabel[capture.micState];
+
+  useEffect(() => {
+    if (!focusCaptureSignal) return;
+    setHighlightCapture(true);
+    captureBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    captureBarRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    const t = window.setTimeout(() => setHighlightCapture(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [focusCaptureSignal]);
 
   const transcriptRef = useRef<HTMLDivElement | null>(null);
   const copilotRef = useRef<HTMLDivElement | null>(null);
   const simTimersRef = useRef<number[]>([]);
-  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
     if (transcriptRef.current) {
@@ -118,26 +178,26 @@ export function LiveStudio({
     }
   }, [copilotMessages]);
 
+  // Only clear simulation timers on unmount; audio capture lifecycle lives in App.tsx
   useEffect(() => {
     return () => {
       simTimersRef.current.forEach((id) => window.clearTimeout(id));
-      recognitionRef.current?.stop();
-      tabAudioStream?.getTracks().forEach((t) => t.stop());
     };
-  }, [tabAudioStream]);
+  }, []);
 
   const stopSimulation = () => {
     simTimersRef.current.forEach((id) => window.clearTimeout(id));
     simTimersRef.current = [];
     setSimRunning(false);
+    setSimStatus('');
   };
 
   const runSimulation = () => {
     stopSimulation();
-    setPermissionIssue(null);
+    capture.clearIssue();
     setSessionActive(true);
     setSimRunning(true);
-    setSttStatus('Preview scenario playing (simulated data)');
+    setSimStatus('Preview scenario playing (simulated data)');
 
     const scenarioKey = LIVE_SIMULATION_SCENARIOS[mode.id] ? mode.id : 'system-design';
     const steps = LIVE_SIMULATION_SCENARIOS[scenarioKey];
@@ -161,158 +221,15 @@ export function LiveStudio({
         }
         if (idx === steps.length - 1) {
           setSimRunning(false);
-          setSttStatus('Preview scenario complete');
+          setSimStatus('Preview scenario complete');
         }
       }, cumulative);
       simTimersRef.current.push(tid);
     });
   };
 
-  const toggleBrowserMic = () => {
-    if (micActive) {
-      recognitionRef.current?.stop();
-      setMicActive(false);
-      setSttStatus('Mic STT paused');
-      return;
-    }
-
-    setPermissionIssue(null);
-    const w = window as unknown as {
-      SpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        onresult: (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void;
-        onerror: (e: { error?: string }) => void;
-        onend: () => void;
-        start: () => void;
-        stop: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        onresult: (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void;
-        onerror: (e: { error?: string }) => void;
-        onend: () => void;
-        start: () => void;
-        stop: () => void;
-      };
-    };
-
-    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setSttStatus('Web Speech API unavailable');
-      setPermissionIssue({
-        kind: 'unsupported',
-        text: 'This browser does not expose the Web Speech API for live microphone transcription. Use Chrome/Edge for Mic STT, or run the labeled Preview scenario below.',
-      });
-      return;
-    }
-
-    const rec = new SpeechRec();
-    rec.continuous = true;
-    rec.interimResults = false;
-    rec.lang = 'en-US';
-    rec.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          const spoken = event.results[i][0].transcript.trim();
-          if (spoken) {
-            const questionDetected = isQuestionForUser(spoken);
-            onAddTranscript({
-              id: `mic-${Date.now()}-${i}`,
-              channel: 'mic',
-              speaker: settings.userName || 'You',
-              text: spoken,
-              timestamp: sessionMs,
-              isQuestion: questionDetected,
-              isSimulated: false,
-            });
-            if (settings.autoAnswer && questionDetected) {
-              onAsk(spoken, 'Mic Auto Answer', false, true);
-            }
-          }
-        }
-      }
-    };
-    rec.onerror = (evt) => {
-      setMicActive(false);
-      const errCode = evt?.error || 'permission-denied';
-      setSttStatus(`Mic STT stopped (${errCode})`);
-      setPermissionIssue({
-        kind: 'mic',
-        text:
-          errCode === 'not-allowed' || errCode === 'permission-denied'
-            ? 'Microphone permission was blocked. Allow microphone access in your browser site settings, then click Retry Mic.'
-            : `Microphone transcription encountered an error (${errCode}). Check your input device or retry.`,
-      });
-    };
-    rec.onend = () => {
-      setMicActive(false);
-    };
-    try {
-      rec.start();
-      recognitionRef.current = rec;
-      setMicActive(true);
-      setSessionActive(true);
-      setSttStatus('Live Mic STT listening (browser SpeechRecognition)');
-    } catch {
-      setSttStatus('Unable to start microphone');
-      setPermissionIssue({
-        kind: 'mic',
-        text: 'Could not start microphone transcription. Ensure no other tab holds an exclusive lock and retry.',
-      });
-    }
-  };
-
-  const toggleTabAudio = async () => {
-    if (tabAudioStream) {
-      tabAudioStream.getTracks().forEach((t) => t.stop());
-      setTabAudioStream(null);
-      setSttStatus(micActive ? 'Live Mic STT listening' : 'Tab audio monitor stopped');
-      return;
-    }
-
-    setPermissionIssue(null);
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      setPermissionIssue({
-        kind: 'unsupported',
-        text: 'Tab/system audio capture (getDisplayMedia) is not supported in this browser. Try desktop Chrome or Edge.',
-      });
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: true,
-      });
-      const audioTracks = stream.getAudioTracks();
-      // Stop unnecessary video tracks if we only want level monitoring
-      stream.getVideoTracks().forEach((vt) => vt.stop());
-      if (audioTracks.length === 0) {
-        stream.getTracks().forEach((t) => t.stop());
-        setPermissionIssue({
-          kind: 'tab',
-          text: 'No audio track was shared. When picking a browser tab or screen, check "Share tab audio" so the System Audio level meter can monitor it.',
-        });
-        return;
-      }
-      audioTracks[0].addEventListener('ended', () => {
-        setTabAudioStream(null);
-        setSttStatus(micActive ? 'Live Mic STT listening' : 'Tab audio sharing ended');
-      });
-      setTabAudioStream(new MediaStream(audioTracks));
-      setSessionActive(true);
-      setSttStatus('Tab audio level monitor active (transcription is mic-only in browser)');
-    } catch {
-      setPermissionIssue({
-        kind: 'tab',
-        text: 'Tab audio sharing was canceled or denied. Click Retry Tab Audio to share a meeting tab with audio enabled.',
-      });
-    }
-  };
+  const toggleBrowserMic = () => { void capture.toggleMic(); };
+  const toggleTabAudio = () => { void capture.toggleTabAudio(); };
 
   const handleSave = () => {
     onSaveMeeting();
@@ -343,18 +260,21 @@ export function LiveStudio({
   const _hasSimulated = hasSimulatedContent;
   void _hasSimulated;
 
-  const sessionState: 'idle' | 'listening' | 'answering' | 'saved' | 'paused' = savedToast
+  const sessionState: 'idle' | 'active' | 'listening' | 'answering' | 'saved' | 'paused' = savedToast
     ? 'saved'
     : isGenerating
       ? 'answering'
       : micActive || tabAudioStream || simRunning
         ? 'listening'
-        : transcript.length > 0
-          ? 'paused'
-          : 'idle';
+        : sessionActive
+          ? 'active'
+          : transcript.length > 0
+            ? 'paused'
+            : 'idle';
 
   const stateMeta = {
     idle: { label: 'Idle', color: 'var(--text-muted)' },
+    active: { label: 'Session active', color: 'var(--accent-cyan)' },
     listening: { label: simRunning && !micActive && !tabAudioStream ? 'Preview running' : 'Listening', color: simRunning && !micActive && !tabAudioStream ? 'var(--accent-amber)' : 'var(--accent-emerald)' },
     answering: { label: 'Answering', color: 'var(--accent-cyan)' },
     paused: { label: 'Paused', color: 'var(--text-secondary)' },
@@ -364,7 +284,16 @@ export function LiveStudio({
   return (
     <div className="space-y-4 animate-float-in flex flex-col h-full">
       {/* Focused Studio Toolbar — One Primary Action */}
-      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div
+        id="capture-controls"
+        ref={captureBarRef}
+        className="glass-card rounded-2xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 w-full max-w-full min-w-0 transition-shadow duration-300"
+        style={
+          highlightCapture
+            ? { boxShadow: '0 0 0 2px var(--accent-cyan), var(--shadow-card)' }
+            : undefined
+        }
+      >
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <span
             className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full shrink-0"
@@ -382,7 +311,7 @@ export function LiveStudio({
             value={sessionTitle}
             onChange={(e) => setSessionTitle(e.target.value)}
             aria-label="Session title"
-            className="bg-transparent text-sm font-semibold focus:outline-none border-b border-transparent focus:border-sky-400 px-1 py-0.5 min-w-[160px] sm:w-[220px] truncate"
+            className="bg-transparent text-sm font-semibold focus:outline-none border-b border-transparent focus:border-sky-400 px-1 py-0.5 min-w-0 w-full sm:w-[210px] truncate"
             style={{ color: 'var(--text-primary)' }}
           />
 
@@ -405,7 +334,7 @@ export function LiveStudio({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0">
           {/* Primary Action: Start/Stop Mic */}
           <button
             type="button"
@@ -422,6 +351,22 @@ export function LiveStudio({
           </button>
 
           {/* Quiet Secondary Controls */}
+          {micActive && (
+            <button
+              type="button"
+              onClick={capture.toggleMicMute}
+              aria-label={capture.micMuted ? 'Unmute microphone' : 'Mute microphone'}
+              title={capture.micMuted ? 'Unmute mic (resumes speech recognition)' : 'Mute mic (pauses speech recognition)'}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
+              style={{
+                borderColor: capture.micMuted ? 'rgba(243,201,105,0.45)' : 'var(--border-subtle)',
+                color: capture.micMuted ? 'var(--accent-amber)' : 'var(--text-secondary)',
+              }}
+            >
+              {capture.micMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              {capture.micMuted ? 'Unmute' : 'Mute'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void toggleTabAudio()}
@@ -436,6 +381,22 @@ export function LiveStudio({
             {tabAudioStream ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             {tabAudioStream ? 'Stop levels' : 'Tab levels'}
           </button>
+          {onOpenFloatingOverlay && (
+            <button
+              type="button"
+              onClick={onOpenFloatingOverlay}
+              title="Open separate floating overlay window beside another app"
+              aria-label="Open floating overlay"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer hover:bg-white/8 whitespace-nowrap"
+              style={{
+                borderColor: floatingWindowOpen ? 'rgba(52,211,153,0.4)' : 'var(--border-subtle)',
+                color: floatingWindowOpen ? 'var(--accent-emerald)' : 'var(--text-secondary)',
+              }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Float
+            </button>
+          )}
 
           <button
             type="button"
@@ -495,23 +456,41 @@ export function LiveStudio({
       </div>
 
       {/* Quiet Audio & Provider Strip */}
-      <div className="px-4 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-4" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="px-4 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+        <div className="flex flex-wrap items-center gap-4 min-w-0">
           <AudioVisualizer
             active={Boolean(tabAudioStream) || simRunning}
             label={tabAudioStream ? 'Tab levels' : simRunning ? 'System (sim)' : 'Tab levels'}
             color="#38BDF8"
             externalStream={tabAudioStream}
+            muted={capture.tabMuted}
             simulated={simRunning && !tabAudioStream}
           />
           <AudioVisualizer
             active={micActive || simRunning}
             label={micActive ? 'Mic' : simRunning ? 'Mic (sim)' : 'Mic'}
             color="#34D399"
-            useRealMic={micActive}
+            externalStream={capture.micStream}
+            muted={capture.micMuted}
             simulated={simRunning && !micActive}
           />
-          <span className="text-xs hidden md:inline" style={{ color: 'var(--text-muted)' }}>
+          {capture.devices.length > 0 && (
+            <select
+              value={capture.selectedDeviceId}
+              onChange={(e) => void capture.switchDevice(e.target.value)}
+              aria-label="Select microphone device"
+              className="text-[11px] rounded-lg px-2 py-1 border max-w-[160px] truncate cursor-pointer focus:outline-none"
+              style={{ background: 'var(--bg-input)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+            >
+              <option value="">Default mic</option>
+              {capture.devices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <span className="text-xs hidden lg:inline" aria-live="polite" style={{ color: 'var(--text-muted)' }}>
             {sttStatus}
           </span>
         </div>
@@ -558,7 +537,7 @@ export function LiveStudio({
         >
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
-            <span className="leading-relaxed">{permissionIssue.text}</span>
+            <span className="leading-relaxed">{permissionIssue.message}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {permissionIssue.kind === 'mic' && (
@@ -590,7 +569,7 @@ export function LiveStudio({
             </button>
             <button
               type="button"
-              onClick={() => setPermissionIssue(null)}
+              onClick={() => capture.clearIssue()}
               className="px-2 py-1 text-[11px] cursor-pointer hover:underline"
               style={{ color: 'var(--text-muted)' }}
             >
@@ -635,7 +614,7 @@ export function LiveStudio({
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-[460px]">
         {/* Left: Transcript */}
-        <section className="lg:col-span-5 glass-card rounded-2xl flex flex-col overflow-hidden min-h-[380px] max-h-[640px]">
+        <section className="lg:col-span-5 glass-card rounded-2xl flex flex-col overflow-hidden min-w-0 min-h-[360px] max-h-[640px]">
           <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider m-0" style={{ color: 'var(--text-secondary)' }}>
@@ -717,7 +696,7 @@ export function LiveStudio({
         </section>
 
         {/* Right: Copilot Stream & Live Notepad */}
-        <section className="lg:col-span-7 glass-card rounded-2xl flex flex-col overflow-hidden min-h-[380px] max-h-[640px]">
+        <section className="lg:col-span-7 glass-card rounded-2xl flex flex-col overflow-hidden min-w-0 min-h-[360px] max-h-[640px]">
           <div className="px-4 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
             <div role="tablist" aria-label="Studio Assistant Panels" className="flex items-center gap-1">
               <button
@@ -750,7 +729,7 @@ export function LiveStudio({
 
           {rightTab === 'copilot' ? (
             <>
-              <div className="px-3.5 py-2 border-b flex items-center gap-1.5 overflow-x-auto custom-scroll" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="px-3.5 py-2 border-b flex flex-wrap items-center gap-1.5 min-w-0" style={{ borderColor: 'var(--border-subtle)' }}>
                 {enabledActions.map((act) => (
                   <button
                     key={act.id}
@@ -847,6 +826,16 @@ export function LiveStudio({
                                   : `Response ${msg.latency.totalMs}ms`}
                               </span>
                             )}
+                            {msg.role === 'assistant' && !msg.streaming && msg.errorMessage && msg.retryPrompt && (
+                              <button
+                                type="button"
+                                onClick={() => onAsk(msg.retryPrompt!, 'Retry')}
+                                className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md border border-rose-400/40 text-rose-300 cursor-pointer hover:bg-rose-500/15"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                Retry
+                              </button>
+                            )}
                             {msg.role === 'assistant' && !msg.streaming && (
                               <button
                                 type="button"
@@ -866,7 +855,38 @@ export function LiveStudio({
                           </div>
                         </div>
                         {msg.role === 'assistant' ? (
-                          <RichContent content={msg.content} />
+                          (() => {
+                            const { shortText, isLong, hasDiagram } = getConcisePreview(msg.content);
+                            const isExpanded = Boolean(expandedMsgIds[msg.id]) || msg.streaming;
+                            const shouldCollapse = isLong && !isExpanded && Boolean(msg.autoTriggered || hasDiagram || msg.content.length > 420);
+                            return (
+                              <div className="space-y-2">
+                                <RichContent
+                                  content={shouldCollapse ? shortText : msg.content}
+                                  compactDiagrams={Boolean(msg.autoTriggered && !isExpanded)}
+                                />
+                                {isLong && !msg.streaming && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedMsgIds((prev) => ({
+                                        ...prev,
+                                        [msg.id]: !isExpanded,
+                                      }))
+                                    }
+                                    className="text-[11px] font-medium cursor-pointer hover:underline"
+                                    style={{ color: 'var(--accent-cyan)' }}
+                                  >
+                                    {shouldCollapse
+                                      ? hasDiagram
+                                        ? 'Show full answer & diagram'
+                                        : 'Show full answer'
+                                      : 'Collapse'}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })()
                         ) : (
                           <p className="text-[13px] m-0">{msg.content}</p>
                         )}

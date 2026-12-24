@@ -6,6 +6,8 @@ import {
   GripHorizontal,
   Maximize2,
   Minimize2,
+  PanelLeft,
+  PanelRight,
   Send,
   Sparkles,
   X,
@@ -37,19 +39,30 @@ interface OverlayHUDProps {
   providerLabel?: string;
   isLiveProvider?: boolean;
   onOpenProviders?: () => void;
+  preferLeftDock?: boolean;
+  floatingWindowOpen?: boolean;
+  floatingStatusNote?: string | null;
+  onOpenFloatingOverlay?: () => void;
 }
 
-const EXPANDED_W = 400;
-const COMPACT_W = 290;
+const EXPANDED_W = 372;
+const COMPACT_W = 240;
 const MARGIN = 16;
 
-function clampPos(x: number, y: number, width: number, height: number) {
-  const maxX = Math.max(MARGIN, window.innerWidth - width - MARGIN);
-  const maxY = Math.max(MARGIN, window.innerHeight - height - MARGIN);
-  return {
-    x: Math.max(MARGIN, Math.min(maxX, x)),
-    y: Math.max(MARGIN, Math.min(maxY, y)),
-  };
+function getClampedWidth(compact: boolean) {
+  return Math.min(compact ? COMPACT_W : EXPANDED_W, Math.max(250, window.innerWidth - MARGIN * 2));
+}
+
+function getClampedHeight(compact: boolean) {
+  return compact ? 52 : Math.min(410, Math.max(260, window.innerHeight - 96));
+}
+
+function clampLeft(left: number, width: number) {
+  return Math.max(MARGIN, Math.min(Math.max(MARGIN, window.innerWidth - width - MARGIN), left));
+}
+
+function clampBottom(bottom: number, height: number) {
+  return Math.max(MARGIN, Math.min(Math.max(MARGIN, window.innerHeight - height - MARGIN), bottom));
 }
 
 export function OverlayHUD({
@@ -70,48 +83,73 @@ export function OverlayHUD({
   providerLabel = 'Preview',
   isLiveProvider = false,
   onOpenProviders,
+  preferLeftDock = false,
+  floatingWindowOpen = false,
+  floatingStatusNote = null,
+  onOpenFloatingOverlay,
 }: OverlayHUDProps) {
   const [compact, setCompact] = useState(true);
-  const [pos, setPos] = useState(() => ({ x: 24, y: 24 }));
+  const [dockSide, setDockSide] = useState<'left' | 'right'>(preferLeftDock ? 'left' : 'right');
+  const [pos, setPos] = useState<{ left: number; bottom: number }>(() => {
+    const w = getClampedWidth(true);
+    return {
+      left: preferLeftDock ? MARGIN : Math.max(MARGIN, window.innerWidth - w - MARGIN),
+      bottom: MARGIN,
+    };
+  });
   const [input, setInput] = useState('');
   const [showSkills, setShowSkills] = useState(false);
-  const [pipNote, setPipNote] = useState<string | null>(null);
-  const [pipOpen, setPipOpen] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const dragRef = useRef<{ startX: number; startY: number; origLeft: number; origBottom: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const pipWinRef = useRef<Window | null>(null);
 
-  const panelW = Math.min(compact ? COMPACT_W : EXPANDED_W, Math.max(260, window.innerWidth - MARGIN * 2));
-  const panelH = compact ? 54 : Math.min(480, window.innerHeight - 80);
+  const panelW = getClampedWidth(compact);
+  const panelH = getClampedHeight(compact);
 
-  // Keep inside viewport on resize or compact/expand toggle
-  const reclamp = useCallback(
-    (nextCompact = compact) => {
-      const w = Math.min(nextCompact ? COMPACT_W : EXPANDED_W, Math.max(260, window.innerWidth - MARGIN * 2));
-      const h = nextCompact ? 54 : Math.min(480, window.innerHeight - 80);
-      setPos((cur) => clampPos(cur.x, cur.y, w, h));
-    },
-    [compact]
-  );
+  // Snap smoothly to left dock on Studio so expanded HUD never blocks right-side answer pane/composer
+  const snapToDock = useCallback((side: 'left' | 'right', nextCompact = compact) => {
+    const w = getClampedWidth(nextCompact);
+    const h = getClampedHeight(nextCompact);
+    setDockSide(side);
+    setPos({
+      left: side === 'left' ? MARGIN : Math.max(MARGIN, window.innerWidth - w - MARGIN),
+      bottom: clampBottom(preferLeftDock && !nextCompact ? 20 : MARGIN, h),
+    });
+  }, [compact, preferLeftDock]);
 
   useEffect(() => {
-    const onResize = () => reclamp();
+    if (preferLeftDock && !compact) {
+      snapToDock('left', false);
+    }
+  }, [preferLeftDock, compact, snapToDock]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const w = getClampedWidth(compact);
+      const h = getClampedHeight(compact);
+      setPos((cur) => ({
+        left: clampLeft(cur.left, w),
+        bottom: clampBottom(cur.bottom, h),
+      }));
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [reclamp]);
+  }, [compact]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, compact]);
 
-  // Dragging anchored to bottom-right coordinates, clamped inside viewport
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (!dragRef.current) return;
-      const dx = dragRef.current.startX - e.clientX;
+      const dx = e.clientX - dragRef.current.startX;
       const dy = dragRef.current.startY - e.clientY;
-      setPos(clampPos(dragRef.current.origX + dx, dragRef.current.origY + dy, panelW, panelH));
+      setPos({
+        left: clampLeft(dragRef.current.origLeft + dx, panelW),
+        bottom: clampBottom(dragRef.current.origBottom + dy, panelH),
+      });
     };
     const onUp = () => { dragRef.current = null; };
     window.addEventListener('pointermove', onMove);
@@ -121,41 +159,6 @@ export function OverlayHUD({
       window.removeEventListener('pointerup', onUp);
     };
   }, [panelW, panelH]);
-
-  const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-
-  // Keep Document PiP snapshot synced while open
-  useEffect(() => {
-    const pipWin = pipWinRef.current;
-    if (!pipWin || pipWin.closed) {
-      if (pipOpen) setPipOpen(false);
-      return;
-    }
-    const statusText = isGenerating ? 'Answering' : sessionActive ? 'Live sync' : 'Paused';
-    const dotColor = isGenerating ? '#38bdf8' : sessionActive ? '#34d399' : '#f3c969';
-    const escaped = (latestAssistant?.content || 'Waiting for an answer in InSync…')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    const simBadge =
-      latestAssistant?.isSimulated || latestAssistant?.latency?.isSimulated
-        ? '<span style="background:rgba(243,201,105,0.16);color:#f3c969;padding:2px 6px;border-radius:4px;font-size:10px;">Simulated</span>'
-        : '';
-    pipWin.document.body.innerHTML = `
-      <div style="font-family:Inter,system-ui,sans-serif;padding:14px;background:#0e1016;color:#f5f7fb;min-height:100vh;box-sizing:border-box;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.09);margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;">
-            <span style="width:7px;height:7px;border-radius:999px;background:${dotColor};display:inline-block;"></span>
-            ${statusText} · ${mode.badge}
-          </div>
-          ${simBadge}
-        </div>
-        <div style="white-space:pre-wrap;font-size:13px;line-height:1.55;color:#e2e8f0;">${escaped}</div>
-        <div style="margin-top:16px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#858d9e;">
-          Read-only answer snapshot. May appear in screen shares.
-        </div>
-      </div>`;
-  }, [latestAssistant, isGenerating, sessionActive, mode.badge, pipOpen]);
 
   if (!visible) return null;
 
@@ -182,32 +185,7 @@ export function OverlayHUD({
     setShowSkills(false);
   };
 
-  const handlePopoutPiP = async () => {
-    const pipApi = (window as unknown as {
-      documentPictureInPicture?: { requestWindow: (o: { width: number; height: number }) => Promise<Window> };
-    }).documentPictureInPicture;
-    if (!pipApi) {
-      setPipNote('Answer pop-out requires Chromium Document PiP (Chrome/Edge).');
-      setTimeout(() => setPipNote(null), 3500);
-      return;
-    }
-    try {
-      const pipWin = await pipApi.requestWindow({ width: 360, height: 380 });
-      pipWin.document.body.style.margin = '0';
-      pipWin.addEventListener('pagehide', () => {
-        pipWinRef.current = null;
-        setPipOpen(false);
-      });
-      pipWinRef.current = pipWin;
-      setPipOpen(true);
-    } catch {
-      setPipNote('Pop-out window was blocked or closed.');
-      setTimeout(() => setPipNote(null), 2500);
-    }
-  };
-
-  // Higher opacity by default so page content never bleeds through
-  const effectiveOpacity = Math.max(0.86, opacity);
+  const effectiveOpacity = Math.max(0.88, opacity);
 
   return (
     <aside
@@ -216,25 +194,23 @@ export function OverlayHUD({
         stealthMode ? 'stealth-ring' : ''
       }`}
       style={{
-        right: `${pos.x}px`,
-        bottom: `${pos.y}px`,
+        left: `${pos.left}px`,
+        bottom: `${pos.bottom}px`,
         width: `${panelW}px`,
-        maxHeight: compact ? '56px' : `${panelH}px`,
+        maxHeight: compact ? '52px' : `${panelH}px`,
         background: 'var(--bg-overlay-solid)',
         borderColor: 'var(--border-strong)',
         boxShadow: '0 22px 54px rgba(0,0,0,0.62)',
         opacity: effectiveOpacity,
       }}
     >
-      {/* Drag Header — Compact Launcher State */}
+      {/* Header */}
       <div
         onPointerDown={(e) => {
-          dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y };
+          dragRef.current = { startX: e.clientX, startY: e.clientY, origLeft: pos.left, origBottom: pos.bottom };
         }}
         className="flex items-center justify-between gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing select-none shrink-0"
-        style={{
-          borderBottom: compact ? 'none' : '1px solid var(--border-subtle)',
-        }}
+        style={{ borderBottom: compact ? 'none' : '1px solid var(--border-subtle)' }}
       >
         <div className="flex items-center gap-2 min-w-0">
           <GripHorizontal className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
@@ -242,9 +218,7 @@ export function OverlayHUD({
             className={`w-2 h-2 rounded-full shrink-0 ${sessionActive || isGenerating ? 'animate-live-dot' : ''}`}
             style={{ background: isGenerating ? 'var(--accent-cyan)' : sessionActive ? 'var(--accent-emerald)' : 'var(--text-muted)' }}
           />
-          <span className="text-xs font-semibold truncate">
-            {compact ? 'InSync' : mode.name}
-          </span>
+          <span className="text-xs font-semibold truncate">{compact ? 'In-page' : `${mode.name} (in-page)`}</span>
           {sessionActive && (
             <span className="text-[11px] font-mono tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
               {formatClock(sessionMs)}
@@ -253,24 +227,38 @@ export function OverlayHUD({
         </div>
 
         <div className="flex items-center gap-0.5 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            onClick={handlePopoutPiP}
-            title={pipOpen ? 'Answer pop-out open (may appear in shares)' : 'Open floating answer snapshot (Chromium PiP)'}
-            aria-label="Open floating answer snapshot"
-            className="p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-            style={{ color: pipOpen ? 'var(--accent-emerald)' : 'var(--text-secondary)' }}
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </button>
+          {!compact && (
+            <button
+              type="button"
+              onClick={() => snapToDock(dockSide === 'left' ? 'right' : 'left', false)}
+              title={dockSide === 'left' ? 'Dock to right side' : 'Dock to left side'}
+              aria-label={dockSide === 'left' ? 'Dock overlay right' : 'Dock overlay left'}
+              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {dockSide === 'left' ? <PanelRight className="w-3.5 h-3.5" /> : <PanelLeft className="w-3.5 h-3.5" />}
+            </button>
+          )}
+          {onOpenFloatingOverlay && (
+            <button
+              type="button"
+              onClick={onOpenFloatingOverlay}
+              title={floatingWindowOpen ? 'Floating overlay window open' : 'Open floating overlay window beside other apps'}
+              aria-label="Open floating overlay"
+              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: floatingWindowOpen ? 'var(--accent-emerald)' : 'var(--text-secondary)' }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               const next = !compact;
               setCompact(next);
-              reclamp(next);
+              snapToDock(preferLeftDock && !next ? 'left' : dockSide, next);
             }}
-            title={compact ? 'Expand overlay panel' : 'Collapse to launcher'}
+            title={compact ? 'Expand overlay' : 'Collapse to launcher'}
             aria-label={compact ? 'Expand overlay panel' : 'Collapse overlay panel'}
             className="p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
@@ -292,57 +280,74 @@ export function OverlayHUD({
 
       {!compact && (
         <>
-          {/* Honest Visibility & Provider Bar */}
           <div
             className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] border-b shrink-0"
             style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-input)', color: 'var(--text-muted)' }}
           >
-            <span className="inline-flex items-center gap-1.5 truncate" title="This panel is part of the browser page and is visible if you share this tab or window.">
+            <span className="inline-flex items-center gap-1.5 truncate" title="In-page browser panel only. Visible if you share this tab or window.">
               <Eye className="w-3 h-3 shrink-0" />
               Visible in tab shares
             </span>
-            {onOpenProviders && (
-              <button
-                type="button"
-                onClick={onOpenProviders}
-                className="font-medium shrink-0 hover:underline cursor-pointer"
-                style={{ color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
-              >
-                {isLiveProvider ? providerLabel : 'Connect key'}
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="range"
+                min={0.88}
+                max={1}
+                step={0.02}
+                value={effectiveOpacity}
+                onChange={(e) => onOpacityChange(Number(e.target.value))}
+                title="Overlay opacity"
+                aria-label="Overlay opacity"
+                className="w-11 accent-sky-400 cursor-pointer shrink-0"
+              />
+              {onOpenProviders && (
+                <button
+                  type="button"
+                  onClick={onOpenProviders}
+                  className="font-medium shrink-0 hover:underline cursor-pointer"
+                  style={{ color: isLiveProvider ? 'var(--accent-emerald)' : 'var(--accent-amber)' }}
+                >
+                  {isLiveProvider ? providerLabel : 'Connect key'}
+                </button>
+              )}
+            </div>
           </div>
 
-          {pipNote && (
+          {floatingStatusNote && (
             <div className="px-3 py-1.5 text-[11px] bg-sky-500/12 text-sky-300 border-b border-sky-400/20">
-              {pipNote}
+              {floatingStatusNote}
             </div>
           )}
 
-          {/* Answer Area */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5 min-h-[180px]">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5 min-h-[140px]">
             {messages.length === 0 ? (
-              <div className="py-10 text-center space-y-2">
+              <div className="py-8 text-center space-y-1.5">
                 <p className="text-xs font-medium m-0" style={{ color: 'var(--text-secondary)' }}>
-                  Ask a question or snap your screen.
+                  Ask or snap your screen.
                 </p>
                 <p className="text-[11px] m-0" style={{ color: 'var(--text-muted)' }}>
-                  In-page panel only. Use pop-out for a Chromium answer window.
+                  In-page only · Use pop-out for Chromium PiP snapshot.
                 </p>
               </div>
             ) : (
-              messages.slice(-3).map((msg) => {
+              messages.slice(-2).map((msg) => {
                 const isSim = Boolean(msg.isSimulated || msg.latency?.isSimulated);
+                const isLong = msg.role === 'assistant' && (msg.content.length > 260 || /```mermaid/i.test(msg.content));
+                const showFull = Boolean(expandedIds[msg.id]) || msg.streaming;
+                const display =
+                  isLong && !showFull
+                    ? `${msg.content.replace(/```[\s\S]*?```/g, '').trim().slice(0, 200).trim()}…`
+                    : msg.content;
                 return (
                   <div
                     key={msg.id}
-                    className="rounded-xl p-3 text-xs border"
+                    className="rounded-xl p-2.5 text-xs border space-y-1.5"
                     style={{
                       background: msg.role === 'user' ? 'var(--bg-active)' : 'var(--bg-elevated)',
                       borderColor: 'var(--border-subtle)',
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium" style={{ color: msg.role === 'user' ? 'var(--accent-cyan)' : 'var(--text-secondary)' }}>
                         {msg.role === 'user' ? msg.promptLabel || 'You' : 'Answer'}
                       </span>
@@ -357,7 +362,19 @@ export function OverlayHUD({
                       ) : null}
                     </div>
                     {msg.role === 'assistant' ? (
-                      <RichContent content={msg.content} />
+                      <>
+                        <RichContent content={display} compactDiagrams={!showFull} />
+                        {isLong && !msg.streaming && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedIds((prev) => ({ ...prev, [msg.id]: !showFull }))}
+                            className="text-[11px] font-medium cursor-pointer hover:underline"
+                            style={{ color: 'var(--accent-cyan)' }}
+                          >
+                            {showFull ? 'Collapse' : 'Show full'}
+                          </button>
+                        )}
+                      </>
                     ) : (
                       <p className="m-0 text-xs">{msg.content}</p>
                     )}
@@ -367,7 +384,6 @@ export function OverlayHUD({
             )}
           </div>
 
-          {/* Skill Autocomplete */}
           {showSkills && matchingSkills.length > 0 && (
             <div
               className="mx-3 mb-1.5 rounded-xl border p-1 space-y-0.5"
@@ -387,48 +403,33 @@ export function OverlayHUD({
             </div>
           )}
 
-          {/* Compact Action Icons + Opacity */}
-          <div className="px-3 py-1.5 border-t flex items-center justify-between gap-2 shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center gap-1 overflow-x-auto custom-scroll">
+          <div className="px-3 py-1.5 border-t flex items-center gap-1.5 overflow-x-auto custom-scroll shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button
+              type="button"
+              onClick={onCaptureScreen}
+              title="Capture screen snapshot"
+              aria-label="Capture screen snapshot"
+              className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
+              style={{ color: 'var(--accent-cyan)' }}
+            >
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+            {enabledActions.map((act) => (
               <button
+                key={act.id}
                 type="button"
-                onClick={onCaptureScreen}
-                title="Capture screen snapshot"
-                aria-label="Capture screen snapshot"
-                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
-                style={{ color: 'var(--accent-cyan)' }}
+                disabled={isGenerating}
+                onClick={() => onAsk(act.instruction, act.label)}
+                title={act.instruction}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] shrink-0 whitespace-nowrap hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                style={{ color: 'var(--text-secondary)' }}
               >
-                <Camera className="w-3.5 h-3.5" />
+                <Sparkles className="w-3 h-3 text-sky-400" />
+                {act.label}
               </button>
-              {enabledActions.map((act) => (
-                <button
-                  key={act.id}
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => onAsk(act.instruction, act.label)}
-                  title={act.instruction}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] shrink-0 hover:bg-white/10 cursor-pointer disabled:opacity-40"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <Sparkles className="w-3 h-3 text-sky-400" />
-                  {act.label}
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              min={0.86}
-              max={1}
-              step={0.02}
-              value={effectiveOpacity}
-              onChange={(e) => onOpacityChange(Number(e.target.value))}
-              title="Overlay opacity"
-              aria-label="Overlay opacity"
-              className="w-12 accent-sky-400 cursor-pointer shrink-0"
-            />
+            ))}
           </div>
 
-          {/* Input */}
           <div className="p-2.5 border-t flex items-center gap-2 shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
             <input
               type="text"
@@ -443,7 +444,7 @@ export function OverlayHUD({
                   handleSubmit();
                 }
               }}
-              placeholder="Ask or type /skill…"
+              placeholder="Ask or /skill…"
               className="flex-1 bg-transparent text-xs px-3 py-2 rounded-xl border focus:outline-none"
               style={{
                 background: 'var(--bg-input)',

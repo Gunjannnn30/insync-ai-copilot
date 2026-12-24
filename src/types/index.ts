@@ -83,6 +83,8 @@ export interface CopilotMessage {
   latency?: LatencyTrace;
   streaming?: boolean;
   isSimulated?: boolean;
+  errorMessage?: string;
+  retryPrompt?: string;
   citations?: { title: string; type: 'meeting' | 'file' | 'resume'; score: number }[];
 }
 

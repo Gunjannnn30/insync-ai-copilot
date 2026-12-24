@@ -397,6 +397,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         text: 'Can you implement an LRU cache supporting O(1) get and put? Walk me through your data structure choices first.',
         timestamp: 10000,
         isQuestion: true,
+        isSimulated: true,
       },
       {
         id: 't22',
@@ -404,6 +405,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         speaker: 'You',
         text: 'I will pair a hash map for O(1) lookups with a doubly linked list using dummy head and tail sentinels so eviction and promotion to most-recently-used both run in strict O(1) time.',
         timestamp: 26000,
+        isSimulated: true,
       },
     ],
     copilotHistory: [],
@@ -438,6 +440,7 @@ export const DEFAULT_MEETINGS: MeetingRecord[] = [
         text: 'Our InfoSec team immediately rejected tools that drop a recording bot into Zoom or retain transcripts on a vendor database. How does your architecture avoid that?',
         timestamp: 15000,
         isQuestion: true,
+        isSimulated: true,
       },
     ],
     copilotHistory: [],

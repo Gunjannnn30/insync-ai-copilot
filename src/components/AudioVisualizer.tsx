@@ -4,17 +4,21 @@ interface AudioVisualizerProps {
   active: boolean;
   label: string;
   color: string;
-  useRealMic?: boolean;
   externalStream?: MediaStream | null;
+  muted?: boolean;
   simulated?: boolean;
 }
 
+/**
+ * Renders live frequency bars from an already-managed MediaStream (never opens
+ * a duplicate getUserMedia stream) and safely closes AudioContext on cleanup.
+ */
 export function AudioVisualizer({
   active,
   label,
   color,
-  useRealMic = false,
   externalStream = null,
+  muted = false,
   simulated = false,
 }: AudioVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -26,41 +30,29 @@ export function AudioVisualizer({
     if (!ctx) return;
 
     let rafId = 0;
-    let micStream: MediaStream | null = null;
     let audioCtx: AudioContext | null = null;
+    let source: MediaStreamAudioSourceNode | null = null;
     let analyser: AnalyserNode | null = null;
     let dataArray: Uint8Array | null = null;
     let phase = Math.random() * 10;
 
     const bars = 24;
 
-    const connectAnalyser = (stream: MediaStream) => {
-      if (!stream.getAudioTracks().length) return;
-      audioCtx = new AudioContext();
-      const source = audioCtx.createMediaStreamSource(stream);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 64;
-      source.connect(analyser);
-      dataArray = new Uint8Array(analyser.frequencyBinCount);
-    };
-
-    const setup = async () => {
-      if (!active) return;
+    if (active && !muted && externalStream && externalStream.getAudioTracks().some((t) => t.readyState === 'live' && t.enabled)) {
       try {
-        if (externalStream && externalStream.getAudioTracks().length > 0) {
-          connectAnalyser(externalStream);
-          return;
-        }
-        if (useRealMic && navigator.mediaDevices?.getUserMedia) {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          connectAnalyser(micStream);
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          audioCtx = new AudioCtx();
+          source = audioCtx.createMediaStreamSource(externalStream);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          dataArray = new Uint8Array(analyser.frequencyBinCount);
         }
       } catch {
-        // Leave analyser null; visualizer will stay calm/flat unless simulated
+        // Leave analyser null; bars remain flat without leaking
       }
-    };
-
-    void setup();
+    }
 
     const draw = () => {
       const w = canvas.width;
@@ -77,50 +69,55 @@ export function AudioVisualizer({
 
       for (let i = 0; i < bars; i++) {
         let level = 0.12;
-        if (active) {
+        if (active && !muted) {
           if (dataArray && analyser) {
             level = Math.max(0.14, (dataArray[i % dataArray.length] ?? 18) / 255);
           } else if (simulated) {
             const wave = Math.sin(phase + i * 0.42) * 0.35 + Math.sin(phase * 1.7 + i * 0.9) * 0.25;
             level = Math.max(0.15, Math.min(0.95, 0.48 + wave));
-          } else {
-            level = 0.14;
           }
         }
         const barH = Math.max(3, level * (h - 4));
         const x = i * (barW + gap);
         const y = (h - barH) / 2;
 
-        ctx.fillStyle = active ? color : 'rgba(148, 163, 184, 0.28)';
+        ctx.fillStyle = active && !muted ? color : 'rgba(148, 163, 184, 0.3)';
         ctx.beginPath();
         ctx.roundRect(x, y, barW, barH, 2);
         ctx.fill();
       }
 
-      if (active) {
-        rafId = requestAnimationFrame(draw);
-      }
+      rafId = requestAnimationFrame(draw);
     };
 
-    draw();
+    rafId = requestAnimationFrame(draw);
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (micStream) micStream.getTracks().forEach((t) => t.stop());
-      if (audioCtx) void audioCtx.close();
+      cancelAnimationFrame(rafId);
+      try { source?.disconnect(); } catch { /* ignore */ }
+      try { analyser?.disconnect(); } catch { /* ignore */ }
+      if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+      }
     };
-  }, [active, color, useRealMic, externalStream, simulated]);
+  }, [active, color, externalStream, muted, simulated]);
 
   return (
-    <div className="flex items-center gap-2 min-w-0">
+    <div className="flex items-center gap-2">
       <span
-        className={`w-2 h-2 rounded-full shrink-0 ${active ? 'animate-live-dot' : ''}`}
-        style={{ background: active ? color : 'var(--text-muted)' }}
+        className={`w-2 h-2 rounded-full shrink-0 ${active && !muted ? 'animate-live-dot' : ''}`}
+        style={{ background: muted ? 'var(--accent-amber)' : active ? color : 'var(--text-muted)' }}
       />
-      <span className="text-[11px] font-medium truncate shrink-0" style={{ color: 'var(--text-secondary)' }}>
+      <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
         {label}
       </span>
-      <canvas ref={canvasRef} width={108} height={22} className="shrink-0" aria-hidden="true" />
+      <canvas
+        ref={canvasRef}
+        width={112}
+        height={24}
+        className="rounded shrink-0"
+        aria-label={`${label} audio level visualizer`}
+      />
     </div>
   );
 }

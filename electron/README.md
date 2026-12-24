@@ -1,23 +1,27 @@
 # Optional Desktop Wrapper (Electron)
 
-InSync runs in the browser by default, where the Overlay HUD lives **inside the InSync page** (or in an optional Chromium Document PiP answer window).
+InSync runs in the browser by default:
+- The **In-page panel** only lives inside the InSync browser tab.
+- The **Floating overlay** opens a separate **Chromium Document Picture-in-Picture** window (Chrome/Edge) with live sync, quick actions, and prompt input.
 
-For a separate OS-level desktop window that can stay above other apps, build the bundle and install Electron locally:
+For a **separate OS-level always-on-top desktop window** beside Zoom, Meet, Teams, or any other app:
 
 ```bash
 # 1. Build the web bundle
 npm run build
 
-# 2. Install Electron locally as a dev dependency
+# 2. Install Electron locally
 npm install --save-dev electron
 
 # 3. Launch the desktop shell
 npx electron electron/main.cjs
 ```
 
-## Shortcuts & Behavior
+## Shortcuts & Permissions
 
-- **Hide / Show window:** `Ctrl/Cmd + Shift + I`
-- **Toggle always-on-top:** `Ctrl/Cmd + Shift + T` (enabled by default via `setAlwaysOnTop(true, 'floating')`)
-- **Screen-share visibility:** calls `mainWindow.setContentProtection(true)`. This is **best-effort only** — exclusion depends on the OS compositor and meeting client, and is never guaranteed.
-- **Security:** `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true` are enforced.
+- **Toggle main window:** `Ctrl/Cmd + Shift + I`
+- **Toggle separate always-on-top overlay window:** `Ctrl/Cmd + Shift + O`
+- **Toggle always-on-top pinning:** `Ctrl/Cmd + Shift + T` (enabled by default via `setAlwaysOnTop(true, 'floating')`)
+- **Permissions:** Explicit `setPermissionRequestHandler` and `setPermissionCheckHandler` allow `media` (microphone) and `display-capture` (tab/system audio and screen snap) only. OS-level microphone/screen-recording permission prompts still apply.
+- **Screen-share visibility:** calls `setContentProtection(true)` on both windows. This is **best-effort only** — visibility varies by OS compositor and meeting client. Never rely on it as guaranteed exclusion.
+- **Security:** `preload.cjs` exposes only `toggleOverlay`, `isOverlayOpen`, and `toggleAlwaysOnTop` over `contextBridge` with `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.

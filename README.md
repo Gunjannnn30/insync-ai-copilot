@@ -27,23 +27,25 @@
 ## Table of Contents
 
 1. [What Is InSync?](#-what-is-insync)
-2. [What Works Immediately vs What Needs Permissions or Keys](#-what-works-immediately-vs-what-needs-permissions-or-keys)
-3. [Live Product Walkthrough & Screenshot Gallery](#-live-product-walkthrough--screenshot-gallery)
-4. [Privacy, Security & Data Boundaries](#-privacy-security--data-boundaries)
-5. [Hardened `/api/chat` Proxy & SSE Streaming](#-hardened-apichat-proxy--sse-streaming)
-6. [Complete Feature Breakdown](#-complete-feature-breakdown)
-7. [System Architecture & Diagrams](#-system-architecture--diagrams)
-8. [Under-the-Hood Mechanics](#-under-the-hood-mechanics)
-9. [Feature Comparison Matrix](#-feature-comparison-matrix)
-10. [Keyboard Shortcuts & Deep Links](#-keyboard-shortcuts--deep-links)
-11. [Supported AI Providers (BYOK & Local Ollama)](#-supported-ai-providers-byok--local-ollama)
-12. [Project Structure](#-project-structure)
-13. [Getting Started & Deployment](#-getting-started--deployment)
-14. [Optional Native Desktop Wrapper (Electron)](#-optional-native-desktop-wrapper-electron)
-15. [Terms & Definitions Glossary](#-terms--definitions-glossary)
-16. [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
-17. [Responsible Use & Roadmap](#-responsible-use--roadmap)
-18. [About the Creator & Skills](#-about-the-creator--skills)
+2. [Why I Built This Project](#-why-i-built-this-project)
+3. [What Works Immediately vs What Needs Permissions or Keys](#-what-works-immediately-vs-what-needs-permissions-or-keys)
+4. [Live Product Walkthrough & Screenshot Gallery](#-live-product-walkthrough--screenshot-gallery)
+5. [Privacy, Security & Data Boundaries](#-privacy-security--data-boundaries)
+6. [Hardened `/api/chat` Proxy & SSE Streaming](#-hardened-apichat-proxy--sse-streaming)
+7. [Complete Feature Breakdown](#-complete-feature-breakdown)
+8. [System Architecture & Diagrams](#-system-architecture--diagrams)
+9. [Important Code Concepts & Terms Explained (Plain English)](#-important-code-concepts--terms-explained-plain-english)
+10. [Under-the-Hood Mechanics](#-under-the-hood-mechanics)
+11. [Feature Comparison Matrix](#-feature-comparison-matrix)
+12. [Keyboard Shortcuts & Deep Links](#-keyboard-shortcuts--deep-links)
+13. [Supported AI Providers (BYOK & Local Ollama)](#-supported-ai-providers-byok--local-ollama)
+14. [Project Structure](#-project-structure)
+15. [Getting Started & Deployment](#-getting-started--deployment)
+16. [Optional Native Desktop Wrapper (Electron)](#-optional-native-desktop-wrapper-electron)
+17. [Terms & Definitions Glossary](#-terms--definitions-glossary)
+18. [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
+19. [Responsible Use & Roadmap](#-responsible-use--roadmap)
+20. [About the Creator & Skills](#-about-the-creator--skills)
 
 ---
 
@@ -60,13 +62,33 @@
 
 ---
 
+## Why I Built This Project
+
+I built **InSync** because almost every AI meeting tool I tried fell into one of two traps:
+
+1. **Awkward bots and expensive subscriptions:** Most commercial copilots either drop a visible recording bot right into your Zoom/Google Meet call (which makes interviews and client chats feel strange) or lock simple note-taking and bring-your-own-key features behind $25–$299/month plans.
+2. **Flashy demos that hide what's actually happening:** A lot of open-source AI demos look cool in screenshots, but when you actually open the code they fake latency numbers, pretend browser storage is "encrypted," claim a key "never leaves your browser" when it actually hits a server, or promise a magical "undetectable" overlay that doesn't really work outside one tab.
+
+So I decided to build my own version **from scratch**—not by forking someone else's repo, not by stuffing it with fake badges, and not by turning it into a cluttered feature showcase.
+
+Here's what I wanted to prove and learn by building InSync:
+
+- **A calm workspace beats a noisy dashboard.** When you're actually in a call or practicing a system design interview, you don't want 20 glowing buttons screaming at you. You want one clear next step, short readable answers, and extra detail only when you ask for it.
+- **Honesty is part of good engineering.** If something is simulated preview data, label it clearly. If a browser API can only listen to your microphone (not another tab's speakers), say so plainly. If `localStorage` is unencrypted, warn people instead of calling it a "secure vault."
+- **Real browser engineering is genuinely fun.** Building a live audio controller without leaking mic streams, popping out an interactive window beside other apps with Document Picture-in-Picture, keeping two windows synced with `BroadcastChannel`, streaming real tokens over SSE, hardening a public proxy against SSRF abuse, and gracefully catching broken AI-generated diagrams taught me far more than building another basic CRUD app.
+- **Anyone should be able to try it in two seconds.** You can open the live URL as a Guest Explorer without signing up or paying for an API key—and whenever you want real AI answers, you can plug in your own free-tier Gemini/Groq key or run Ollama completely offline on your laptop.
+
+In short, I built InSync to be a **genuinely useful, respectful, open-source tool** for interview prep, meetings, and learning—and a portfolio piece that shows how I actually think about UI craft, real-world browser APIs, security trade-offs, and honest communication.
+
+---
+
 ## Overlay & Screen-Sharing Behavior (Plain Truth)
 
-| Mode | Where It Lives | Always-on-Top? | Visible in Screen Shares? |
-| :--- | :--- | :--- | :--- |
-| **Browser Overlay HUD** | Inside the InSync web page only (dragged & clamped to viewport; compact launcher → expanded panel) | No — only floats over the InSync page | **Yes.** If you share the InSync tab or browser window, the HUD is part of the page. **`Stealth indicator`** only changes an in-app border. |
-| **Document PiP Pop-out** | Separate Chromium floating window (`documentPictureInPicture`) showing a **read-only, live-synced answer snapshot** (with `Live sync` / `Paused` status) | Yes in Chrome/Edge (browser-managed) | **May appear.** Depends on browser and meeting app. The pop-out itself states this plainly. |
-| **Electron Desktop Wrapper** | Optional separate OS window (`electron/main.cjs`; requires local Electron install) | **Yes** (`setAlwaysOnTop(true, 'floating')`, toggle with `Ctrl/Cmd + Shift + T`) | **Best-effort exclusion** via `setContentProtection(true)`. Depends on OS compositor and meeting client; never guaranteed. |
+| Mode | Works Across Tabs / Apps? | Always-on-Top? | Interactive Controls | Visible in Screen Shares? |
+| :--- | :---: | :---: | :--- | :--- |
+| **In-page panel** (`Ctrl/Cmd+B`) | **No** — inside the InSync browser tab only | No | Drag, dock left/right, compact/expand, prompt, quick actions | **Yes** — part of the page; visible if you share the InSync tab/window. |
+| **Floating overlay (Chromium Document PiP)** (`Open floating overlay` / `Float`) | **Yes** — separate window beside other tabs & apps (Chrome/Edge) | Yes (browser-managed) | Live answer sync, Copy, Start/Stop/Mute mic, Stop all, Quick Actions (`What to Answer`, `Recap`, `Snap`), prompt input, collapse, close & reopen | **Visible in full-screen shares.** App/tab visibility varies by browser and meeting tool. No stealth promise. |
+| **Electron desktop wrapper** (`Ctrl/Cmd+Shift+O`) | **Yes** — separate OS `BrowserWindow` (`electron/main.cjs`) | **Yes** (`setAlwaysOnTop(true, 'floating')`, toggle `Ctrl/Cmd+Shift+T`) | Full live sync via `BroadcastChannel`, Ask, Mic toggle, Stop all, Snap, Copy, Pin toggle | Calls `setContentProtection(true)` (**best-effort only**; varies by OS compositor and meeting client). |
 
 ---
 
@@ -257,6 +279,169 @@ flowchart LR
 
 ---
 
+## Important Code Concepts & Terms Explained (Plain English)
+
+If you're learning React, TypeScript, browser APIs, or backend security—or if you're reviewing this repo to see how things work under the hood—this section breaks down the **most important code ideas inside InSync** in simple, human language. No heavy textbook jargon.
+
+### 1. Monotonic Epoch Guard (`micEpochRef`) — Stopping Ghost Callbacks
+*Where:* [`src/hooks/useAudioCapture.ts`](src/hooks/useAudioCapture.ts)
+
+Imagine you click **Start mic**, change your mind half a second later, click **Stop**, and immediately switch to a different microphone. Browser audio APIs are *asynchronous*—the old microphone request might finish *after* you already switched. Without protection, the old mic would suddenly turn back on or start posting duplicate transcript lines.
+
+To prevent that, we keep a simple counter called an **epoch** (`micEpochRef`). Every time you start or stop a mic session, we bump the counter by `1`. Any callback that finishes later checks: *"Is my saved number still the latest number?"* If not, it quietly cleans itself up and ignores the event:
+
+```ts
+const epoch = ++micEpochRef.current; // "I am attempt #4"
+const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+// If the user clicked Stop or switched mics while we were waiting:
+if (epoch !== micEpochRef.current) {
+  stopStreamTracks(stream); // close the outdated mic immediately
+  return;
+}
+```
+
+> **Why it matters:** This tiny 3-line pattern eliminates a huge class of real-world race conditions in audio, fetch requests, and live UIs.
+
+---
+
+### 2. `track.enabled` (Mute) vs `track.stop()` (Stop)
+*Where:* [`src/hooks/useAudioCapture.ts`](src/hooks/useAudioCapture.ts)
+
+When you hit **Mute**, you don't want the browser to forget your permission and pop up the "Allow microphone?" dialog again when you unmute. So Mute flips **`track.enabled = false`** (keeps the mic connection open, sends silence, pauses speech recognition).
+
+When you hit **Stop**, switch routes, sign out, or close the tab, we call **`track.stop()`** on every track *and* close the Web Audio `AudioContext`. That immediately turns off the red recording dot / hardware indicator in your browser and OS so no microphone stays secretly active.
+
+---
+
+### 3. Single Managed `MediaStream` (Fixing the Duplicate Mic Bug)
+*Where:* [`src/components/AudioVisualizer.tsx`](src/components/AudioVisualizer.tsx)
+
+Earlier in development, `AudioVisualizer` called `getUserMedia({ audio: true })` by itself just to draw the bouncing green bars—while speech recognition opened its own microphone session. That meant two mic streams could fight over the same device, and muting the mic didn't mute the visualizer.
+
+Now, **`useAudioCapture`** owns *one* microphone stream, and simply hands it down to `AudioVisualizer` as `externalStream`. One device, one mute button, one clean stop button.
+
+---
+
+### 4. `getUserMedia` vs `getDisplayMedia` (Why Mic ≠ Tab Audio)
+*Where:* [`src/hooks/useAudioCapture.ts`](src/hooks/useAudioCapture.ts)
+
+Browsers split audio capture into two different doors for privacy:
+- **`getUserMedia({ audio: true })`** opens *your microphone* (your voice).
+- **`getDisplayMedia({ video: true, audio: true })`** asks you to pick a browser tab or screen and check *"Share tab audio"*—that's the *other people's voices*.
+
+InSync uses `SpeechRecognition` for your microphone text, and uses `getDisplayMedia` (immediately stopping the video track we don't need) just to measure **tab audio levels**. Being honest about this difference matters: browser `SpeechRecognition` does **not** natively read audio coming out of a shared tab.
+
+---
+
+### 5. Document Picture-in-Picture (Interactive Floating Window)
+*Where:* [`src/lib/floatingOverlay.ts`](src/lib/floatingOverlay.ts)
+
+A normal popup or `<div>` inside your React app disappears the second you click into Zoom, VS Code, or another tab. Chromium's **Document Picture-in-Picture API** (`window.documentPictureInPicture.requestWindow`) solves that by letting Chrome/Edge open a real, tiny, always-on-top floating window that stays beside other apps.
+
+Unlike regular Video PiP (which can only float a `<video>`), **Document PiP** lets us render real HTML, buttons, copy controls, live status dots, and a text input right inside that separate window! And if someone is on Firefox/Safari (where it isn't supported yet), InSync cleanly falls back to the in-page panel with a plain explanation.
+
+---
+
+### 6. `BroadcastChannel` + `sessionStorage` (Keeping Windows Synced & Recovering from Reloads)
+*Where:* [`src/lib/floatingOverlay.ts`](src/lib/floatingOverlay.ts) & [`src/App.tsx`](src/App.tsx)
+
+Think of **`BroadcastChannel('insync-overlay-sync')`** like a walkie-talkie between two windows on the same website. When the Electron overlay window sends `{ action: 'ask', prompt: '...' }`, the main window hears it, asks the AI, and broadcasts back `{ type: 'snapshot', snapshot: ... }` so both windows stay in sync instantly—no database or backend needed.
+
+Meanwhile, **`sessionStorage`** saves the active meeting title, timer, transcript, answers, and notepad for the current browser tab. If you accidentally hit Refresh during a call, your active session comes right back and reconnects smoothly.
+
+---
+
+### 7. Server-Sent Events (SSE) Streaming vs Normal JSON Requests
+*Where:* [`api/chat.ts`](api/chat.ts) & [`src/lib/ai.ts`](src/lib/ai.ts)
+
+With a normal HTTP JSON request, the browser waits silently until the AI finishes writing *all 150 words*, then dumps everything on screen at once. It feels slow and you can't honestly measure "first word speed."
+
+With **SSE (`text/event-stream`)**, our `/api/chat` proxy keeps one HTTP connection open and pushes small pieces of text as soon as the AI produces them:
+
+```text
+data: {"delta":"Split "}
+data: {"delta":"by priority "}
+data: {"delta":"tiers first."}
+data: {"done":true,"ttftMs":312,"totalMs":1420,"streamed":true}
+```
+
+That's why InSync only shows **`TTFT`** (*Time To First Token*) when the answer was *truly streamed*—and shows **`Response Xms`** for non-streamed checks like `Test connection`.
+
+---
+
+### 8. `AbortController` Timeouts & Client-Disconnect Cancellation
+*Where:* [`api/chat.ts`](api/chat.ts)
+
+If an external AI API freezes or takes 2 minutes, you don't want your serverless function hanging around burning compute or leaving the user stuck with a spinner forever. An **`AbortController`** acts like a cancel button:
+
+- A timer calls `controller.abort()` after **25 seconds** and returns a clean HTTP `504` timeout message.
+- If the user closes their tab or disconnects early (`req.on('close')`), we abort the upstream fetch immediately too, saving wasted tokens and bandwidth.
+
+---
+
+### 9. SSRF Protection (Why Proxies Can't Blindly Fetch Any URL)
+*Where:* [`api/chat.ts`](api/chat.ts)
+
+**SSRF** (*Server-Side Request Forgery*) happens when a backend accepts a URL from a user and blindly fetches it. An attacker could pass `http://169.254.169.254/latest/meta-data` (the cloud provider's secret metadata endpoint) or `http://localhost:8080/admin` and trick your server into reading private internal systems.
+
+Because InSync supports custom OpenAI-compatible endpoints, `/api/chat` strictly checks every custom URL before calling it:
+- Must use **`https://`** (no plain `http://`)
+- No embedded usernames/passwords (`user:pass@`)
+- Blocks `localhost`, `0.0.0.0`, `::1`, `*.local`, `*.internal`, and all private/link-local IPv4 ranges (`10.x`, `127.x`, `169.254.x`, `172.16–31.x`, `192.168.x`, `100.64–127.x`).
+
+---
+
+### 10. Rate Limiting (In-Memory Fallback + Optional Upstash Redis)
+*Where:* [`api/chat.ts`](api/chat.ts)
+
+If someone writes a script to hit `/api/chat` 1,000 times a minute, a rate limiter tells them to slow down (`HTTP 429` + `Retry-After` header).
+
+- By default, InSync uses a **sliding-window counter** in memory (`20 requests / 60s` per IP)—simple, zero cost, and works per serverless instance.
+- If you set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel, it upgrades automatically to **distributed rate limiting** shared across all server instances and cold starts. The response header `X-RateLimit-Scope` tells you honestly which mode is active (`distributed` or `instance`).
+
+---
+
+### 11. `PBKDF2-HMAC-SHA256` & Random Salt (vs Plain SHA-256)
+*Where:* [`src/lib/auth.ts`](src/lib/auth.ts)
+
+Plain `SHA-256` is designed to be *super fast*—which is bad for passwords because a modern GPU can guess billions of passwords per second. **`PBKDF2-HMAC-SHA256`** intentionally runs the hash **210,000 times** with a unique 16-byte random **salt** per user (so two people with the same password still get completely different hashes).
+
+**Important distinction:** Hashing protects the *stored password check*. It does **not** encrypt your meetings or API keys inside `localStorage`. InSync explains that clearly everywhere instead of pretending local login is bank-level security.
+
+---
+
+### 12. Sanitizing AI Diagrams (`sanitizeMermaidChart`) & XSS Escaping (`escapeHtml`)
+*Where:* [`src/lib/mermaidSanitize.ts`](src/lib/mermaidSanitize.ts), [`src/components/MermaidBlock.tsx`](src/components/MermaidBlock.tsx), [`src/lib/floatingOverlay.ts`](src/lib/floatingOverlay.ts)
+
+LLMs love writing Mermaid diagrams with tiny syntax quirks—like `<br/>` tags, curly quotes, `A & B --> C` shorthand, or unquoted parentheses inside labels (`Node[API (v2)]`). Left alone, Mermaid v11 throws an ugly `"Syntax error in text"` SVG straight into the page body.
+
+So InSync:
+1. Tries parsing the original chart first with `suppressErrorRendering: true`.
+2. If that fails, runs **`sanitizeMermaidChart()`** once to clean common LLM mistakes (splitting `A & B --> C` *first*, then quoting tricky labels!).
+3. Removes any stray error SVGs Mermaid tried to append.
+4. If it *still* can't render, falls back to a calm code block with **`Diagram couldn't render`** and a **Copy** button.
+
+And inside the Document PiP window, we run **`escapeHtml()`** on dynamic answer badges/text before inserting into the DOM—preventing **XSS** (*Cross-Site Scripting*), where malicious HTML like `<script>...</script>` inside an answer could otherwise execute code.
+
+---
+
+### 13. Non-Destructive Data Migration (`isSample`)
+*Where:* [`src/lib/storage.ts`](src/lib/storage.ts)
+
+When you ship an update to an app that stores user data in `localStorage`, you should **never** wipe someone's saved meetings just to add a new field like `isSample: true`. Instead, when `loadAppState()` reads an older vault:
+- If a meeting ID is in our exact built-in sample set (`mtg-1`, `mtg-2`, `mtg-3`) **and** `isSample` was missing (`undefined`), we fill in `isSample: true`.
+- If a meeting already says `isSample: false`, or has any user-generated ID (`mtg-173...`), we leave it completely untouched.
+
+---
+
+### 14. Electron `contextBridge` & `sandbox: true`
+*Where:* [`electron/preload.cjs`](electron/preload.cjs) & [`electron/main.cjs`](electron/main.cjs)
+
+In Electron, giving a web page direct access to Node.js (`nodeIntegration: true`) is dangerous because any bug in rendered HTML could touch the user's computer files. Instead, InSync keeps **`sandbox: true`**, **`nodeIntegration: false`**, and **`contextIsolation: true`**, and uses `preload.cjs` + `contextBridge` as a tiny locked window passing only **3 safe functions**: `toggleOverlay()`, `isOverlayOpen()`, and `toggleAlwaysOnTop()`.
+
+---
+
 ## Under-the-Hood Mechanics
 
 - **Local Keyword Search (`src/lib/rag.ts`):** Chunks text into 48-word sliding windows stepping 36 words (`12`-word overlap), removes stop words, and scores term-frequency cosine overlap (plus a `0.45` prefix boost):
@@ -275,19 +460,19 @@ $$\text{similarity}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\|
 
 ## Feature Comparison Matrix
 
-| Capability | **InSync v2.3** | Natively | Cluely | Final Round AI |
+| Capability | **InSync v2.4** | Natively | Cluely | Final Round AI |
 | :--- | :---: | :---: | :---: | :---: |
 | **Zero-Install Live Web App** | Yes | Desktop only | Desktop/iOS | Prep only |
 | **License / Cost** | Free (MIT) | Personal-use source | Paid subscription | Paid subscription |
-| **Honest Preview vs Live Separation** | Explicit badges + 2-step setup | Trial timer | Limited | Limited |
+| **Honest Preview vs Live Separation** | Explicit `Sample` / `Simulated` badges + legacy migration | Trial timer | Limited | Limited |
 | **True SSE Token Streaming** | Yes (`/api/chat`) + Ollama NDJSON | Yes | Yes | Partial |
-| **Hardened SSRF-Safe Proxy** | Yes (HTTPS-only, limits, rate limit) | Local desktop calls | Proprietary cloud | Proprietary cloud |
-| **Local Audio Scope** | Mic STT + Tab Audio level monitor | Dual OS audio + STT | Dual OS audio + STT | Mic prep |
+| **Hardened SSRF-Safe Proxy** | Yes (HTTPS-only, limits, optional Upstash Redis, cancel on disconnect) | Local desktop calls | Proprietary cloud | Proprietary cloud |
+| **Audio Lifecycle** | Centralized `useAudioCapture` (Mic STT, device picker, mute, tab levels) | Dual OS audio + STT | Dual OS audio + STT | Mic prep |
 | **BYOK + Offline Ollama** | 6 Providers + Ollama | 10+ Providers | Locked | Locked |
-| **Visual Answers (Mermaid SVG)** | Live inline | Yes | No | No |
+| **Visual Answers (Mermaid SVG)** | Live inline + sanitizer + clean fallback | Yes | No | No |
 | **Local Search** | Keyword TF-Cosine + citations | sqlite-vec | No | No |
-| **Calendar `.ics` Import** | Built-in modal | Yes | No | No |
-| **Local Profile Auth** | PBKDF2-SHA256 (210k) | Local DB | Cloud account | Cloud account |
+| **Calendar `.ics` Import** | Real date/time pickers + timezone note | Yes | No | No |
+| **Local Profile Separation** | PBKDF2-SHA256 (210k) + unencrypted notice | Local DB | Cloud account | Cloud account |
 
 ---
 
@@ -298,8 +483,11 @@ $$\text{similarity}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\|
 | Keys | Action |
 | :--- | :--- |
 | <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>K</kbd> | Open **Spotlight Command Palette** |
-| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>B</kbd> | Toggle **Floating Overlay HUD** |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>B</kbd> | Toggle **In-page panel** (inside InSync tab only) |
 | <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>H</kbd> | Trigger **Screen Snapshot** (`getDisplayMedia`) |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>I</kbd> | Toggle main **Electron** window |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd> | Toggle separate **Electron** overlay `BrowserWindow` |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | Toggle **Electron** always-on-top pinning |
 | <kbd>/</kbd> inside HUD prompt | Inline **Slash Skill Picker** (`/humanize`, `/bigo`, `/star`, `/diagram`, `/tldr`) |
 | <kbd>Esc</kbd> | Dismiss Command Palette, Settings, or Calendar modal |
 
@@ -355,38 +543,46 @@ insync/
 │   ├── 07-light-mode.png
 │   └── 08-ai-providers.png
 ├── electron/
-│   ├── main.cjs                   # Optional OS shell with setContentProtection(true)
+│   ├── main.cjs                   # Main + separate always-on-top overlay BrowserWindow + permission handlers
+│   ├── preload.cjs                # Minimal contextBridge desktop API
 │   └── README.md
 ├── public/favicon.svg             # Original InSync geometric logo mark
 ├── src/
 │   ├── components/
 │   │   ├── views/
-│   │   │   ├── KnowledgeHub.tsx   # Local Keyword Search (TF-Cosine), JD Match ring, file upload
-│   │   │   ├── LiveStudio.tsx     # Setup strip, Mic STT, Tab Audio monitor, Preview Demo, Notepad
-│   │   │   ├── MeetingsArchive.tsx# Detailed notes, tasks, signals, email, exports
-│   │   │   └── ModesStudio.tsx    # 9 personas, custom buttons, slash skills
-│   │   ├── AboutSection.tsx       # Creator profile, mission & v2.3 skills matrix
-│   │   ├── AudioVisualizer.tsx    # Real Mic / Tab Audio / explicit simulated waveform canvas
+│   │   │   ├── KnowledgeHub.tsx   # Keyword Search (TF-Cosine), Keyword coverage ring, file upload
+│   │   │   ├── LiveStudio.tsx     # Single primary CTA, device picker, Mute, Float, concise answers, Retry
+│   │   │   ├── MeetingsArchive.tsx# Sample badges, grouped Export menu, safe delete confirmation
+│   │   │   └── ModesStudio.tsx    # Searchable compact lists + collapsible + New drawer
+│   │   ├── AboutSection.tsx       # Creator profile, core stack pills & v2.4 skills matrix
+│   │   ├── AudioVisualizer.tsx    # Single-stream Web Audio waveform canvas (zero duplicate getUserMedia)
 │   │   ├── AuthView.tsx           # Local profile Sign In / Sign Up / Guest Explorer
 │   │   ├── BrandLogo.tsx          # Reusable SVG brand emblem
-│   │   ├── CalendarModal.tsx      # .ics importer & upcoming event manager
+│   │   ├── CalendarModal.tsx      # Local .ics importer, real date/time pickers & timezone note
 │   │   ├── CommandPalette.tsx     # Native <dialog> Spotlight search (Ctrl/Cmd+K)
-│   │   ├── HomeLauncher.tsx       # Onboarding strip, Sample pills, hero & meeting feed
-│   │   ├── MermaidBlock.tsx       # Lazy-loaded Mermaid v11 live SVG renderer
-│   │   ├── OverlayHUD.tsx         # Draggable glass HUD + Document PiP pop-out
-│   │   ├── RichContent.tsx        # Safe Markdown, code fences & Mermaid embedder
-│   │   └── SettingsModal.tsx      # Tabbed Settings overlay (9 sections)
+│   │   ├── HomeLauncher.tsx       # Quiet hero, In-page vs Open floating overlay, Quick setup checklist
+│   │   ├── MermaidBlock.tsx       # Lazy Mermaid v11 renderer w/ suppressErrorRendering & clean fallback
+│   │   ├── OverlayHUD.tsx         # Opaque two-level in-page panel (dock left/right, viewport clamped)
+│   │   ├── OverlayWindowView.tsx  # Standalone view inside Electron's separate overlay window
+│   │   ├── RichContent.tsx        # Safe Markdown, code fences & collapsible Mermaid embedder
+│   │   └── SettingsModal.tsx      # Tabbed Settings (Provider test first, 15s show-key, clear data confirm)
+│   ├── hooks/
+│   │   └── useAudioCapture.ts     # Centralized Mic STT & Tab Audio lifecycle, mute, switch, cleanup
 │   ├── data/seed.ts               # Modes, actions, skills, Sample meetings (isSample: true), scenarios
 │   ├── lib/
-│   │   ├── ai.ts                  # SSE streaming client, Ollama NDJSON, honest latency tracking
+│   │   ├── ai.ts                  # SSE streaming client, Ollama NDJSON, offline/retry handling
 │   │   ├── auth.ts                # PBKDF2-HMAC-SHA256 (210k) local profile separation + legacy upgrade
 │   │   ├── export.ts              # MD/JSON/TXT exporters & email draft builder
-│   │   ├── rag.ts                 # Sliding-window chunker + TF-cosine keyword search + JD matcher
-│   │   └── storage.ts             # Per-profile localStorage JSON storage (unencrypted)
+│   │   ├── floatingOverlay.ts     # Interactive Document PiP UI, BroadcastChannel & sessionStorage sync
+│   │   ├── mermaidSanitize.ts     # Pure single-pass Mermaid sanitizer (unit-tested)
+│   │   ├── rag.ts                 # Sliding-window chunker + TF-cosine keyword search + coverage matcher
+│   │   └── storage.ts             # Per-profile localStorage JSON storage + non-destructive isSample migration
 │   ├── types/index.ts             # Strict TypeScript interfaces
-│   ├── App.tsx                    # Top bar, routing, honest usageStats & modals
-│   ├── index.css                  # Dark/Light tokens & glass/hero styles
+│   ├── App.tsx                    # Top bar, Float & Recording Stop pills, PiP lifecycle & reload restore
+│   ├── index.css                  # Dark/Light tokens, solid overlay surface & narrow-width guards
 │   └── main.tsx                   # React 19 entry point
+├── tests/
+│   └── core.test.mjs              # Zero-dependency node --test suite (6 tests)
 ├── vercel.json                    # /api exclusion + security headers
 ├── vite.config.ts
 └── LICENSE                        # MIT (Sole Author: Gunjannnn30)
@@ -405,9 +601,10 @@ npm install
 # Start local dev server
 npm run dev
 
-# Typecheck & build production bundle
+# Typecheck, build & run core unit tests
 npm run typecheck
 npm run build
+node --test tests/core.test.mjs
 npm run preview
 
 # Deploy live to Vercel
@@ -438,14 +635,15 @@ npx electron electron/main.cjs
 | **Auto Answer** | Hands-free mode that listens to transcript turns from Mic STT (or Preview Demo), ignores filler remarks, and triggers answers automatically. |
 | **Bot-Free Recording** | Capturing audio locally on your device instead of inviting a visible recording bot into Zoom, Meet, or Teams. |
 | **BYOK (Bring Your Own Key)** | Using your own provider API key. In InSync, keys are stored in browser `localStorage` and forwarded over HTTPS to `/api/chat` (only Ollama stays strictly local). |
-| **Document PiP** | Chromium `documentPictureInPicture` API that floats a mini always-on-top window above other browser tabs. |
+| **Document PiP** | Chromium `documentPictureInPicture` API used by **Open floating overlay** to open a separate interactive window beside other tabs/apps with live answer sync, quick actions, mic/mute/stop, and prompt input (visible in full-screen shares). |
+| **BroadcastChannel** | Same-origin browser messaging channel (`insync-overlay-sync`) keeping the main tab, Document PiP window, and Electron overlay window synchronized across updates and reloads. |
 | **Keyword Local Search (TF-Cosine)** | Token-overlap search over 48-word sliding windows using cosine distance. Fast for exact terms; not neural embedding/semantic search. |
 | **`.ics` (iCalendar)** | Universal calendar export format supported by Google Calendar, Apple Calendar, and Outlook. |
 | **JD Match (Role Insight)** | Requirement-by-requirement comparison between a pasted job description and resume text. |
 | **Local Profile** | Namespaced browser workspace (`insync_vault_<userId>`) separated via `PBKDF2-HMAC-SHA256` passwords — convenient on a shared browser, **not** encrypted rest storage. |
 | **Mermaid** | Text-to-diagram syntax rendered live as inline SVG flowcharts and sequence diagrams. |
 | **Ollama** | Open-source local LLM runtime enabling offline inference at `localhost:11434`. |
-| **Overlay HUD** | Compact draggable glass panel hovering inside the app (with optional Document PiP pop-out). |
+| **In-page panel** | Compact opaque panel (`Ctrl/Cmd+B`) hovering **inside the InSync browser tab only** (dockable left/right, viewport-clamped). Not cross-window and visible in tab shares. |
 | **PBKDF2-HMAC-SHA256** | Password-based key derivation function run for `210,000` iterations with a 16-byte random salt to slow brute-force guessing compared to plain SHA-256. |
 | **Preview Demo / Simulated Data** | Built-in sample meetings, transcript turns, and answers shown when no AI key or mic capture is active — always clearly labeled and excluded from live metrics. |
 | **Response Time** | Total elapsed milliseconds for a non-streamed provider call (distinct from `TTFT`). |
@@ -453,7 +651,7 @@ npx electron electron/main.cjs
 | **Slash Skill** | Reusable inline micro-prompt triggered via `/command` (e.g., `/humanize`, `/bigo`, `/star`, `/diagram`, `/tldr`). |
 | **SSE (Server-Sent Events)** | One-way HTTP streaming protocol used by `/api/chat` to deliver tokens incrementally as providers generate them. |
 | **SSRF Protection** | Server-side URL validation preventing `/api/chat` from requesting `localhost`, private RFC1918 networks, link-local metadata endpoints (`169.254.169.254`), or non-HTTPS custom URLs. |
-| **STT (Speech-to-Text)** | Converting spoken microphone audio into text via the browser Web Speech API (`SpeechRecognition`). |
+| **useAudioCapture** | Centralized React hook managing `getUserMedia`, `getDisplayMedia`, `SpeechRecognition`, device selection/switching, mute (`track.enabled`), epoch guards, and guaranteed track teardown. |
 | **Tab Audio Monitor** | Capturing browser tab/system audio via `getDisplayMedia` to drive live frequency bars in `AudioVisualizer` (does **not** transcribe tab audio in browser-only mode). |
 | **TTFT** | *Time To First Token* — elapsed milliseconds until the first real streamed token delta arrives. Only reported when `streamed === true`. |
 
@@ -522,7 +720,19 @@ Open <b>Avatar / Settings → Account &amp; Data</b> to export a JSON backup (<c
 </details>
 
 <details>
-<summary><b>11. Is this project a fork of Natively or Cluely?</b></summary>
+<summary><b>12. Does the overlay stay visible when I switch to Zoom, Meet, or another app?</b></summary>
+<br/>
+The <b>In-page panel</b> (<code>Ctrl/Cmd+B</code>) only lives inside the InSync tab. To keep InSync beside another app, click <b>Open floating overlay</b> / <b>Float</b>: in Chrome/Edge this opens an interactive <b>Document Picture-in-Picture</b> window, and in the optional <b>Electron</b> wrapper it opens a separate always-on-top <code>BrowserWindow</code> (<code>Ctrl/Cmd+Shift+O</code>). In-page panels and Document PiP windows can appear in screen shares; Electron’s <code>setContentProtection(true)</code> is best-effort only.
+</details>
+
+<details>
+<summary><b>13. What happens if I reload the main InSync tab during a session?</b></summary>
+<br/>
+Active session state (title, mode, timer, transcript, messages, notepad) is persisted in <code>sessionStorage</code> so reloading restores your session and reconnects any open overlay via <code>BroadcastChannel</code>.
+</details>
+
+<details>
+<summary><b>14. Is this project a fork of Natively or Cluely?</b></summary>
 <br/>
 No. InSync is an original codebase written from scratch by sole author <code>Gunjannnn30</code> under the MIT License.
 </details>
@@ -535,9 +745,9 @@ InSync is built for **learning, interview preparation, technical clarity, access
 
 ```mermaid
 flowchart LR
-    V1["v1.0 Foundation<br/>React 19 + TS + Local Keyword Search"] --> V2["v2.2 Product UX<br/>Launcher · Local Profiles · /api/chat"]
-    V2 --> V23["v2.3 Honesty & Security (Current)<br/>SSE Streaming · Hardened Proxy · PBKDF2<br/>Tab Audio Monitor · Clear Preview/Live UI"]
-    V23 --> NEXT["Planned Next<br/>Remote Tab Audio STT Backend/Whisper ·<br/>Local Embeddings · Redis Rate Limit"]
+    V1["v1.0 Foundation<br/>React 19 + TS + Keyword Search"] --> V2["v2.2–v2.3<br/>Hardened SSE Proxy · PBKDF2 ·<br/>Preview/Live Separation"]
+    V2 --> V24["v2.4 (Current Local Pass)<br/>Quiet UI · Interactive PiP & Electron Overlay ·<br/>useAudioCapture · Mermaid Fallback · Tests"]
+    V24 --> NEXT["Planned Next<br/>Remote Tab Audio STT Backend/Whisper ·<br/>Local Embeddings · Full E2E Tests"]
 ```
 
 ---
@@ -548,23 +758,30 @@ flowchart LR
 
 ### Built & Maintained Solely by [**Gunjannnn30**](https://github.com/Gunjannnn30)
 
-*Full-Stack Engineer · Applied AI & Transparent Web Systems Builder*
+*Full-Stack Engineer · Applied AI & Local-First Web Systems Builder*
 
 [![GitHub Profile](https://img.shields.io/badge/GitHub-Gunjannnn30-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Gunjannnn30)
-[![Live Product](https://img.shields.io/badge/Live%20Product-InSync%20v2.3-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
+[![Live Product](https://img.shields.io/badge/Live%20Product-InSync%20v2.4-38BDF8?style=for-the-badge&logo=vercel&logoColor=white)](https://insync-ai-copilot.vercel.app)
 
 </div>
 
-### Technical Skills Demonstrated in InSync v2.3
+### Technical Skills Demonstrated in InSync v2.4
 
 | Domain | Skills & Technologies |
 | :--- | :--- |
-| **Frontend & Design Systems** | `React 19` · `TypeScript 5.8 (Strict)` · `Tailwind CSS v4` · `Vite 6` · `CSS Design Tokens` · `Native <dialog>` · `Accessible Recovery UX` |
-| **AI, Streaming & Search** | `True SSE Token Streaming` · `Ollama NDJSON Streaming` · `Multi-Provider BYOK Routing` · `Multimodal Vision` · `Keyword TF-Cosine Search & Citations` · `JD Coverage Matching` |
-| **Backend & Proxy Hardening** | `Vercel Serverless Functions` · `SSRF Blocklists & URL Validation` · `Payload Size & MIME Guards` · `Sliding-Window Rate Limiting` · `AbortController Timeouts` |
-| **Security & Cryptography** | `Web Crypto PBKDF2-HMAC-SHA256 (210k)` · `Constant-Time Compare` · `HTTP Security Headers` · `Plain Privacy Boundary Communication` |
-| **Browser APIs & Media** | `Web Speech Recognition (Mic STT)` · `getDisplayMedia (Tab Audio + Snap)` · `Web Audio AnalyserNode` · `Document Picture-in-Picture` · `Mermaid v11 Lazy SVG` · `.ics Parsing` |
-| **Shipping & Documentation** | `Git & GitHub` · `Vercel Deployments` · `Architecture Diagramming` · `Honest Technical Writing` |
+| **Frontend & Design Systems** | `React 19` · `TypeScript 5.8 (Strict)` · `Tailwind CSS v4` · `Vite 6` · `CSS Design Tokens` · `Native <dialog>` · `Responsive Narrow-Width UI` · `Accessible Focus & Recovery UX` |
+| **AI, Streaming & Retrieval** | `True SSE Token Streaming` · `Ollama NDJSON Streaming` · `Multi-Provider BYOK Routing` · `Multimodal Vision Input` · `Keyword TF-Cosine Search & Citations` · `Keyword Coverage Matching` · `Offline & Retry UX` |
+| **Backend & Proxy Hardening** | `Vercel Serverless Functions` · `SSRF Blocklists & URL Validation` · `Payload Size & MIME Guards` · `Optional Upstash Redis Rate Limiting` · `Client-Disconnect AbortController` · `Sanitized Errors` |
+| **Audio, Media & Cross-Window APIs** | `Centralized MediaStream Lifecycle` · `Web Speech API (Mic STT)` · `Device Switching & Mute` · `getDisplayMedia (Tab Levels + Snap)` · `Web Audio AnalyserNode` · `Document Picture-in-Picture` · `BroadcastChannel Sync` · `Mermaid v11 + Sanitizer` |
+| **Security, Auth & Privacy** | `Web Crypto PBKDF2-HMAC-SHA256 (210k)` · `Constant-Time Compare` · `HTML Escaping` · `Strict Mermaid Rendering` · `HTTP Security Headers` · `Plain Privacy Boundary Design` |
+| **Desktop, Testing & Shipping** | `Electron Multi-Window + IPC` · `contextBridge Preload` · `Explicit Permission Handlers` · `node --test Unit Testing` · `Git & GitHub` · `Vercel Deployments` · `Architecture Diagramming` |
+
+### Product Philosophy
+
+- **Quiet & Focused:** One primary action per screen, concise default answers, and secondary controls tucked cleanly out of the way.
+- **Honest Engineering:** Clear distinctions between in-page panel, Document PiP, Electron always-on-top window, simulated fixtures, unencrypted `localStorage`, and proxy transit.
+- **Clean Lifecycles:** Single managed audio streams, monotonic epoch guards against stale events, guaranteed track teardown, and explicit error recovery.
+- **Sole Original Craft:** Written from scratch under the permissive MIT License with zero forks or copied source code.
 
 ---
 

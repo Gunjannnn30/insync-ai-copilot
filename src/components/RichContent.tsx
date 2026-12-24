@@ -76,7 +76,7 @@ function renderInline(text: string) {
   });
 }
 
-export function RichContent({ content }: { content: string }) {
+export function RichContent({ content, compactDiagrams = false }: { content: string; compactDiagrams?: boolean }) {
   const blocks = content.split(/(```[\s\S]*?```)/g);
 
   return (
@@ -88,7 +88,7 @@ export function RichContent({ content }: { content: string }) {
           const lang = (firstNl === -1 ? '' : inner.slice(0, firstNl)).trim().toLowerCase();
           const code = (firstNl === -1 ? inner : inner.slice(firstNl + 1)).replace(/\n$/, '');
           if (lang === 'mermaid') {
-            return <MermaidBlock key={idx} chart={code} />;
+            return <MermaidBlock key={idx} chart={code} defaultCollapsed={compactDiagrams} />;
           }
           return <CodeFence key={idx} lang={lang} code={code} />;
         }
